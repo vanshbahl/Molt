@@ -97,7 +97,7 @@ The protocol is registered at v0.5.0 with a SHA-256 hash ([experiments/protocol.
 
 The V1 repair cap of 3 is a **provisional** default. The M5 development sweep selects the real value by a registered rule.
 
-**The remaining blocker** is the measured PyJWT generation pilot on Gemini `gemini-3.7-flash`. The API cannot show whether a key's project has billing enabled, and the zero-cost constraint forbids risking a paid call. The pilot therefore runs only when the operator confirms Free Tier status:
+**The remaining blocker** is the measured PyJWT generation pilot on Gemini `gemini-3.5-flash` (amended from `gemini-3.7-flash` in protocol v0.6.0). The API cannot show whether a key's project has billing enabled, and the zero-cost constraint forbids risking a paid call. The pilot therefore runs only when the operator confirms Free Tier status:
 
 ```bash
 .venv/bin/python experiments/run_pyjwt_pilot.py --env-file .env --confirm-free-tier

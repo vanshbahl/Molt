@@ -1,6 +1,6 @@
 # Molt experiment protocol
 
-**Version 0.5.0 — dated 2026-09-24.** This is a pre-observation amendment: no model has been called under any protocol version. It does five things:
+**Version 0.6.0 — dated 2026-09-24.** 0.6.0 changes only the pinned model (§10, amendment log). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
 
 - replaces the non-executable v1 rule schema with `molt.rule.v2`;
 - relabels the V1 repair cap as a **provisional policy default**, not an empirically selected value;
@@ -125,7 +125,7 @@ Monetary cost is not observable through the Gemini API. The expected charge is $
 
 ## 10. Model/provider for the PyJWT pilot — **RESOLVED**
 
-**Google Gemini Developer API, `gemini-3.7-flash`**, called via `generateContent` with `x-goog-api-key` from `GEMINI_API_KEY`. The official pricing page lists the model with a Free Tier (checked 2026-09-24).
+**Google Gemini Developer API, `gemini-3.5-flash`** (amended in 0.6.0 from `gemini-3.7-flash`), called via `generateContent` with `x-goog-api-key` from `GEMINI_API_KEY`. The official pricing page lists the model with a Free Tier (checked 2026-09-24).
 
 - A key inherits its project's billing status, which the API does not expose ([billing docs](https://ai.google.dev/gemini-api/docs/billing)). Hence the operator gate in §12.
 - Free Tier inputs and outputs may be used by Google to improve products. That is acceptable only because every input is public open-source material.
@@ -145,7 +145,11 @@ Packet v0.2.0 changed only the output-format section (targeting `molt.rule.v2`) 
 
 ---
 
-## 12. Pilot execution status — **BLOCKED (external: operator must confirm Free Tier)**
+## 12. Pilot execution status — **IN PROGRESS (model availability)**
+
+Runs under `gemini-3.7-flash` (0.5.0): `20260923T185135Z-a258e9` and `20260923T191821Z-27f88d` got HTTP 503 on all requests. `20260923T185440Z-b6681d` produced 1 schema- and semantically-valid replicate (4,712 input / 525 output tokens, 10.3 s; applied unedited to the fixture repo it gave PASS; it omitted the optional `algorithms` abstention). The other replicate in that run failed with 503s. That replicate is retained as `gemini-3.7-flash` evidence. It is not pooled with replicates from the amended model.
+
+Original 0.5.0 gate description:
 
 [run_pyjwt_pilot.py](run_pyjwt_pilot.py) contacts the API only when **all** of these hold:
 
@@ -318,7 +322,7 @@ Existing languages remain optional comparators for the RQ4 ablation (c).
 | 6–8 candidate scorecards | DONE | [CANDIDATES.md](../DOCS/CANDIDATES.md), [candidates.json](candidates.json) (8) |
 | Pilot feasibility evidence, reproducible | DONE (probe-level; no admitted repositories yet) | [probes/](probes/), [probe_run_20260923.json](probes/results/probe_run_20260923.json) |
 | Pilot cost estimate | DONE as projection | [pilot_estimate.json](pilot_estimate.json) |
-| **Measured pilot generation (2 replicates)** | **BLOCKED**: operator Free Tier confirmation | §12; runner tests in `tests/test_pilot_runner.py` |
+| **Measured pilot generation (2 replicates)** | **IN PROGRESS**: 1 valid `gemini-3.7-flash` replicate; model amended to `gemini-3.5-flash` after 503s | §12; runner tests in `tests/test_pilot_runner.py` |
 | Final RQs/hypotheses + practical-threshold policy | DONE | §1 |
 | Direct exemplar design | DONE (policy; interim PyJWT exemplar) | §18 |
 | Caching policy | DONE | §6 |
@@ -346,3 +350,4 @@ Existing languages remain optional comparators for the RQ4 ablation (c).
   - Runner hardening: jsonschema validation, no retry on permanent 4xx, thinking config with `maxOutputTokens` 8192, immutable per-run files, cost recorded as unknown unless Free Tier is asserted, and the `--confirm-free-tier` gate. `.env` is never read implicitly.
   - Probes made reusable and re-run (§2).
   - M0 status table (§19): M0 remains open, blocked only on the measured pilot run.
+- **0.6.0 (2026-09-24):** Pinned model `gemini-3.7-flash` → `gemini-3.5-flash` (same family, Free Tier listed). Reason: 17 of 18 requests across 3 runs returned HTTP 503 "high demand". One valid `gemini-3.7-flash` replicate was observed before this amendment. It is retained and reported separately, not pooled. The model choice was not influenced by its content. No other parameter changed.

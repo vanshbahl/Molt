@@ -92,7 +92,7 @@ class TestPilotConfigConsistency(unittest.TestCase):
         self.assertEqual(self.config["credential_env"], "GEMINI_API_KEY")
 
     def test_model_is_exact_pinned_gemini_flash(self):
-        self.assertEqual(self.config["model_id"], "gemini-3.7-flash")
+        self.assertEqual(self.config["model_id"], "gemini-3.5-flash")
 
     def test_repair_sweep_matches_registered_roadmap_values(self):
         self.assertEqual(self.config["repair_proposal_sweep"], [1, 2, 3, 5])
@@ -256,8 +256,8 @@ class TestProtocolDocConsistency(unittest.TestCase):
         self.text = (EXPERIMENTS / "protocol.md").read_text(encoding="utf-8")
 
     def test_protocol_version_bumped_and_dated(self):
-        self.assertIn("Version 0.5.0 — dated 2026-09-24", self.text)
-        self.assertIn("**0.5.0 (2026-09-24):**", self.text)
+        self.assertIn("Version 0.6.0 — dated 2026-09-24", self.text)
+        self.assertIn("**0.6.0 (2026-09-24):**", self.text)
 
     def test_protocol_names_the_chosen_model(self):
         self.assertIn(load_json("experiments/pilot_config.json")["model_id"], self.text)
@@ -268,7 +268,7 @@ class TestProtocolDocConsistency(unittest.TestCase):
 
     def test_protocol_does_not_claim_m0_closed(self):
         self.assertIn("**M0 is not closed**", self.text)
-        self.assertIn("BLOCKED", self.text)
+        self.assertIn("IN PROGRESS", self.text)
 
     def test_protocol_cryptographic_hash_matches(self):
         computed = hashlib.sha256((EXPERIMENTS / "protocol.md").read_bytes()).hexdigest()

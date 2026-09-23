@@ -3,7 +3,7 @@
   "computed_at": "2026-09-24",
   "status": "projection, not measurement",
   "active_provider": "Google Gemini Developer API",
-  "active_model": "gemini-3.7-flash",
+  "active_model": "gemini-3.5-flash",
   "measured_inputs": {
     "evidence_packet_chars": 4886,
     "evidence_packet_words": 594,

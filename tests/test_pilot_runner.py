@@ -71,7 +71,7 @@ def test_dry_run_needs_no_key_and_makes_no_request(tmp_path, capsys, monkeypatch
     transport = FakeTransport()
     assert runner.main(["--dry-run"], transport=transport, out_dir=tmp_path) == 0
     out = capsys.readouterr().out
-    assert "gemini-3.7-flash" in out and "reference rule valid=True" in out
+    assert runner.load_config()["model_id"] in out and "reference rule valid=True" in out
     assert transport.calls == [] and list(tmp_path.iterdir()) == []
 
 
