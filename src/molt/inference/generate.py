@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from ..models import SCHEMA_VERSION, SCHEMA_VERSION_3
+from ..models import SCHEMA_VERSION, WITH_V3_OPERATIONS
 from ..schema import Issue, parse_rule, rule_sha256, semantic_errors, structural_errors
 from .client import LIVE, MAX_JSON_DEPTH, NoRequestMade, nested_deeper_than
 from .evidence import sha256_text
@@ -138,7 +138,7 @@ def _structural_codes(data, schema_version: str) -> list:
     ops = data.get("operations")
     for op in ops if isinstance(ops, list) else []:
         name = op.get("op") if isinstance(op, dict) else None
-        if not isinstance(name, str) or name not in KNOWN_OPS | (V3_OPS if schema_version == SCHEMA_VERSION_3 else set()):
+        if not isinstance(name, str) or name not in KNOWN_OPS | (V3_OPS if schema_version in WITH_V3_OPERATIONS else set()):
             codes.append("unknown_operation")
             break
     return codes or ["schema_violation"]

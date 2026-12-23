@@ -317,3 +317,23 @@ def test_missing_algorithms_exemption_covers_only_a_literal_false():
         sites = transform_source(f"import jwt\n{call}\n", rule)[1]
         flagged[call] = any(s.op_id == "decode-missing-algorithms" for s in sites)
     assert [c for c, f in flagged.items() if not f] == ["jwt.decode(t, k, False)", "jwt.decode(t, verify=False)", "jwt.decode(t, k, True, A)"]
+
+
+# --- molt.rule.v4 -----------------------------------------------------------
+
+
+def test_v4_schema_is_packaged_and_has_the_fields_of_v3():
+    registered = (REPO_ROOT / "experiments" / "rule_schema_v4.json").read_bytes()
+    assert (REPO_ROOT / "src" / "molt" / "rule_schema_v4.json").read_bytes() == registered
+    old, new = load_schema("molt.rule.v3"), load_schema("molt.rule.v4")
+    Draft202012Validator.check_schema(new)
+    assert {k for k in new if new[k] != old[k]} == {"$id", "description", "properties"}
+    assert {k for k in new["properties"] if new["properties"][k] != old["properties"][k]} == {"schema_version"}
+
+
+def test_v4_applies_the_v3_rules_and_checks():
+    assert validate_rule({**wide(), "schema_version": "molt.rule.v4"}) == []
+    broken = wide()
+    broken["operations"].append({"op": "add_argument", "id": "late", "target_call": "jwt.decode", "arg_name": "x", "value": {"type": "none"}})
+    v3, v4 = (validate_rule({**broken, "schema_version": f"molt.rule.v{n}"}) for n in (3, 4))
+    assert v3 and v3 == v4

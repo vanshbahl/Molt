@@ -12,6 +12,8 @@ from typing import Optional, Union
 
 SCHEMA_VERSION = "molt.rule.v2"  # what models are asked to write
 SCHEMA_VERSION_3 = "molt.rule.v3"  # v2 plus three additions (DOCS/RULE_SPEC.md section 3.7)
+SCHEMA_VERSION_4 = "molt.rule.v4"  # v3, and remove_keyword accepts literal containers (section 3.8)
+WITH_V3_OPERATIONS = (SCHEMA_VERSION_3, SCHEMA_VERSION_4)
 RESULT_SCHEMA_VERSION = "molt.engine_result.v1"
 
 # ---------------------------------------------------------------------------
@@ -36,6 +38,7 @@ class ArgumentEdit:
     when_dict_exists: str = "merge"
     new_keyword: Optional[str] = None
     value: Optional[TypedValue] = None
+    literal_containers: bool = False  # remove_keyword from molt.rule.v4 on
 
 
 @dataclass(frozen=True)

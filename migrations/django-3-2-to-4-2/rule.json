@@ -1,0 +1,240 @@
+{
+  "schema_version": "molt.rule.v4",
+  "bundle_id": "django-3-2-to-4-2",
+  "bundle_version": "0.1.0",
+  "applies_to": {
+    "library": "Django",
+    "import_module": "django",
+    "old_version_range": ">=3.2,<4.0",
+    "new_version_range": ">=4.2,<5.0"
+  },
+  "operations": [
+    {
+      "op": "change_import",
+      "id": "urlquote",
+      "old_module": "django.utils.http",
+      "new_module": "urllib.parse",
+      "name": "urlquote",
+      "new_name": "quote"
+    },
+    {
+      "op": "change_import",
+      "id": "urlquote-plus",
+      "old_module": "django.utils.http",
+      "new_module": "urllib.parse",
+      "name": "urlquote_plus",
+      "new_name": "quote_plus"
+    },
+    {
+      "op": "change_import",
+      "id": "urlunquote",
+      "old_module": "django.utils.http",
+      "new_module": "urllib.parse",
+      "name": "urlunquote",
+      "new_name": "unquote"
+    },
+    {
+      "op": "change_import",
+      "id": "urlunquote-plus",
+      "old_module": "django.utils.http",
+      "new_module": "urllib.parse",
+      "name": "urlunquote_plus",
+      "new_name": "unquote_plus"
+    },
+    {
+      "op": "rename_symbol",
+      "id": "force-text",
+      "qualified_old_name": "django.utils.encoding.force_text",
+      "qualified_new_name": "django.utils.encoding.force_str"
+    },
+    {
+      "op": "rename_symbol",
+      "id": "smart-text",
+      "qualified_old_name": "django.utils.encoding.smart_text",
+      "qualified_new_name": "django.utils.encoding.smart_str"
+    },
+    {
+      "op": "rename_symbol",
+      "id": "ugettext",
+      "qualified_old_name": "django.utils.translation.ugettext",
+      "qualified_new_name": "django.utils.translation.gettext"
+    },
+    {
+      "op": "rename_symbol",
+      "id": "ugettext-lazy",
+      "qualified_old_name": "django.utils.translation.ugettext_lazy",
+      "qualified_new_name": "django.utils.translation.gettext_lazy"
+    },
+    {
+      "op": "rename_symbol",
+      "id": "ugettext-noop",
+      "qualified_old_name": "django.utils.translation.ugettext_noop",
+      "qualified_new_name": "django.utils.translation.gettext_noop"
+    },
+    {
+      "op": "rename_symbol",
+      "id": "ungettext",
+      "qualified_old_name": "django.utils.translation.ungettext",
+      "qualified_new_name": "django.utils.translation.ngettext"
+    },
+    {
+      "op": "rename_symbol",
+      "id": "ungettext-lazy",
+      "qualified_old_name": "django.utils.translation.ungettext_lazy",
+      "qualified_new_name": "django.utils.translation.ngettext_lazy"
+    },
+    {
+      "op": "change_import",
+      "id": "unescape-entities",
+      "old_module": "django.utils.text",
+      "new_module": "html",
+      "name": "unescape_entities",
+      "new_name": "unescape"
+    },
+    {
+      "op": "rename_symbol",
+      "id": "is-safe-url",
+      "qualified_old_name": "django.utils.http.is_safe_url",
+      "qualified_new_name": "django.utils.http.url_has_allowed_host_and_scheme"
+    },
+    {
+      "op": "rename_argument",
+      "id": "url-regex-to-route",
+      "target_call": "django.conf.urls.url",
+      "old_arg_name": "regex",
+      "new_arg_name": "route"
+    },
+    {
+      "op": "change_import",
+      "id": "url-to-re-path",
+      "old_module": "django.conf.urls",
+      "new_module": "django.urls",
+      "name": "url",
+      "new_name": "re_path"
+    },
+    {
+      "op": "add_argument",
+      "id": "random-string-length",
+      "target_call": "django.utils.crypto.get_random_string",
+      "arg_name": "length",
+      "value": {
+        "type": "int",
+        "value": 12
+      },
+      "positional_parameters": [
+        "length",
+        "allowed_chars"
+      ]
+    },
+    {
+      "op": "remove_argument",
+      "id": "signal-providing-args",
+      "target_call": "django.dispatch.Signal",
+      "arg_name": "providing_args"
+    },
+    {
+      "op": "remove_argument",
+      "id": "dispatcher-signal-providing-args",
+      "target_call": "django.dispatch.dispatcher.Signal",
+      "arg_name": "providing_args"
+    },
+    {
+      "op": "rename_argument",
+      "id": "email-allowlist",
+      "target_call": "django.core.validators.EmailValidator",
+      "old_arg_name": "whitelist",
+      "new_arg_name": "allowlist"
+    },
+    {
+      "op": "add_argument",
+      "id": "null-boolean-null",
+      "target_call": "django.db.models.NullBooleanField",
+      "arg_name": "null",
+      "value": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "op": "add_argument",
+      "id": "null-boolean-blank",
+      "target_call": "django.db.models.NullBooleanField",
+      "arg_name": "blank",
+      "value": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "op": "rename_symbol",
+      "id": "null-boolean-field",
+      "qualified_old_name": "django.db.models.NullBooleanField",
+      "qualified_new_name": "django.db.models.BooleanField"
+    },
+    {
+      "op": "add_argument",
+      "id": "fields-null-boolean-null",
+      "target_call": "django.db.models.fields.NullBooleanField",
+      "arg_name": "null",
+      "value": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "op": "add_argument",
+      "id": "fields-null-boolean-blank",
+      "target_call": "django.db.models.fields.NullBooleanField",
+      "arg_name": "blank",
+      "value": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "op": "rename_symbol",
+      "id": "fields-null-boolean-field",
+      "qualified_old_name": "django.db.models.fields.NullBooleanField",
+      "qualified_new_name": "django.db.models.fields.BooleanField"
+    },
+    {
+      "op": "change_import",
+      "id": "postgres-json-field",
+      "old_module": "django.contrib.postgres.fields",
+      "new_module": "django.db.models",
+      "name": "JSONField"
+    },
+    {
+      "op": "change_import",
+      "id": "jsonb-keytransform",
+      "old_module": "django.contrib.postgres.fields.jsonb",
+      "new_module": "django.db.models.fields.json",
+      "name": "KeyTransform"
+    },
+    {
+      "op": "change_import",
+      "id": "jsonb-keytexttransform",
+      "old_module": "django.contrib.postgres.fields.jsonb",
+      "new_module": "django.db.models.fields.json",
+      "name": "KeyTextTransform"
+    },
+    {
+      "op": "change_import",
+      "id": "postgres-form-json-field",
+      "old_module": "django.contrib.postgres.forms",
+      "new_module": "django.forms",
+      "name": "JSONField"
+    },
+    {
+      "op": "change_import",
+      "id": "postgres-forms-jsonb-json-field",
+      "old_module": "django.contrib.postgres.forms.jsonb",
+      "new_module": "django.forms",
+      "name": "JSONField"
+    }
+  ],
+  "provenance": {
+    "authored_by": "Claude Code, by hand, before any client code was read",
+    "source": "experiments/repair/second_sweep/evidence_packet_django.md"
+  }
+}

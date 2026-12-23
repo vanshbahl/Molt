@@ -1,6 +1,21 @@
 # A second repair sweep, on Django 3.2 → 4.2
 
-**Status: approved on 2026-12-23 and registered as [protocol §24](../../protocol.md), which has the exact terms.** Nothing has been screened and no model has been asked. The operator wanted a harder migration after the first sweep [left nothing to repair](../README.md). The proposal below is kept as it was approved.
+**Status: approved on 2026-12-23 and registered as [protocol §24](../../protocol.md), which has the exact terms.** Nothing has been screened and no model has been asked. The material below exists since protocol 0.18.0; the evidence packet still needs the operator's approval. The operator wanted a harder migration after the first sweep [left nothing to repair](../README.md). The proposal below is kept as it was approved.
+
+## Material
+
+| File | State |
+| --- | --- |
+| [evidence_packet_django.md](evidence_packet_django.md), written by [build_packet.py](build_packet.py) | **Draft, not approved** |
+| [django_safety_fixtures.json](django_safety_fixtures.json) | Frozen: 38 synthetic cases |
+| [Reference rule](../../../migrations/django-3-2-to-4-2/rule.json) for the gate | 30 operations; may change until screening starts |
+| [django_probe_v4.json](django_probe_v4.json) | The probe below, repeated with `molt.rule.v4`: 8 of 10 fixed instead of 7 |
+
+To rebuild or check the packet (needs the 4.2.16 source release and an interpreter for each Django version, with psycopg2):
+
+```bash
+python3 experiments/repair/second_sweep/build_packet.py --sdist SDIST --old PYTHON_3_2 --new PYTHON_4_2 --check
+```
 
 ## Recommendation
 
@@ -21,7 +36,7 @@ Candidates were judged on library and rule-language facts. No model was asked to
 [django_probe.py](django_probe.py) ran 11 synthetic snippets on Django 3.2.25 and 4.2.16 ([results](django_probe.json)). No client repository was opened.
 
 - 10 of 11 behave differently on 4.2. The other one is `NullBooleanField`, whose removal shows only in Django's system check, so a suite that never runs that check misses it.
-- The current engine fixes 7 of the 10.
+- The engine at that time (`molt.rule.v3`) fixes 7 of the 10.
 - It abstains on 3: `Signal(providing_args=[...])` with a list value, `url` where `re_path` is already imported, and `urls.url(...)` used as an attribute. An abstention voids a success, so repositories with these sites cannot count.
 
 **Not known:** how many small Django projects qualify. The engine does not edit test files, so a project whose own tests import a removed name can never pass.

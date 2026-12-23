@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Does Django 3.2 -> 4.2 break loudly, and can molt.rule.v3 express the fixes? Synthetic snippets only, no client code.
+"""Does Django 3.2 -> 4.2 break loudly, and can the rule language express the fixes? Synthetic snippets only, no client code.
 
 Each case is a small module that sets `result`. It runs on both versions, then the engine applies the case's
 operations and the output runs on 4.2. Both versions run on the same interpreter. The operations were written by
 hand from the library's behaviour; no model was asked.
 
     python3 experiments/repair/second_sweep/django_probe.py --python python3.10 --work DIR   # rewrites django_probe.json
+
+The stored result is from molt.rule.v3, before the choice of Django. `--schema molt.rule.v4` writes django_probe_v4.json.
 """
 import argparse
 import json
@@ -77,6 +79,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--python", default="python3.10", help="3.8 to 3.10: the versions both releases support")
     parser.add_argument("--work", type=Path, required=True, help="scratch directory for virtualenvs, outside the repository")
+    parser.add_argument("--schema", default="molt.rule.v3", choices=["molt.rule.v3", "molt.rule.v4"])
     args = parser.parse_args()
     pythons = {}
     for version in (OLD, NEW):
@@ -97,7 +100,7 @@ def main():
         path = repo / "mod.py"
         path.write_text(source)
         before = {v: run(v, path) for v in (OLD, NEW)}
-        rule = {"schema_version": "molt.rule.v3", "bundle_id": "django-probe", "bundle_version": "0.1.0",
+        rule = {"schema_version": args.schema, "bundle_id": "django-probe", "bundle_version": "0.1.0",
                 "applies_to": {"library": "Django", "import_module": "django", "old_version_range": ">=3.2,<4.0", "new_version_range": ">=4.2,<5.0"},
                 "operations": operations}
         applied = apply_rule(rule, repo)
@@ -111,7 +114,8 @@ def main():
                      "breaks": before[OLD] != before[NEW], "fixed_by_rule": after == before[OLD] and before[OLD] != before[NEW]})
         print(json.dumps(rows[-1]))
     interpreter = subprocess.run([args.python, "-V"], capture_output=True, text=True, check=True).stdout.strip()
-    (HERE / "django_probe.json").write_text(json.dumps({"note": "Synthetic snippets. No client repository and no model.", "old": OLD, "new": NEW,
+    name = "django_probe.json" if args.schema == "molt.rule.v3" else "django_probe_v4.json"
+    (HERE / name).write_text(json.dumps({"note": "Synthetic snippets. No client repository and no model.", "old": OLD, "new": NEW,
                                                         "interpreter": interpreter, "cases": rows}, indent=2) + "\n")
 
 

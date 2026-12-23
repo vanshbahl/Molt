@@ -69,7 +69,7 @@ Use realistic provider caching when available, with identical stable evidence pr
 
 ## Bounded rules as a trade-off
 
-Rules are versioned JSON data (`molt.rule.v2`; `v3` adds two operations, validated by JSON Schema plus semantic checks; see [DOCS/RULE_SPEC.md](DOCS/RULE_SPEC.md)) applied by fixed LibCST primitives: `rename_symbol`, `change_import`, `rename_argument`, `add_argument`, `remove_argument`, a structured `replace_call`, and declared `abstain`. Values are typed literals; there is no raw-code field. Generated rules cannot contain arbitrary Python, executable predicates, shell commands, or repository-specific patches. Determinism, idempotence, and schema validity are engineering properties, not semantic guarantees.
+Rules are versioned JSON data (`molt.rule.v2`; `v3` adds two operations and `v4` relaxes one edit, validated by JSON Schema plus semantic checks; see [DOCS/RULE_SPEC.md](DOCS/RULE_SPEC.md)) applied by fixed LibCST primitives: `rename_symbol`, `change_import`, `rename_argument`, `add_argument`, `remove_argument`, a structured `replace_call`, and declared `abstain`. Values are typed literals; there is no raw-code field. Generated rules cannot contain arbitrary Python, executable predicates, shell commands, or repository-specific patches. Determinism, idempotence, and schema validity are engineering properties, not semantic guarantees.
 
 Measure required-site expressibility, unsupported-site rate, schema-valid generation, incorrect/out-of-contract edits, rule complexity, abstention, and verified success; reviewer effort is optional. Expanding the DSL toward arbitrary programs weakens the constraint, while keeping it tiny may exclude much of Tier 2. Neither outcome should be hidden by selecting only easy cases.
 
@@ -93,7 +93,7 @@ Pilot repair budgets include **1, 2, 3, and 5 total proposals**, counting the in
 - Numeric expansion, split, audit and stop policies, plus the direct-exemplar design. Every number is labelled empirical, policy or provisional.
 - A hardened pilot runner.
 
-The protocol is registered at v0.17.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
+The protocol is registered at v0.18.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
 
 The M5 development sweep [selected a repair cap of 1](experiments/repair/README.md), meaning no repair: both first proposals already did as well as the best rule we know, so there was nothing to repair. This is a development result on one task, not evidence that repair is useless.
 

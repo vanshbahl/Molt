@@ -2,14 +2,14 @@
 
 **Status:** registered in [experiments/protocol.md](../experiments/protocol.md) v0.5.0 (2026-09-24). Supersedes the v1 draft of 2026-09-10, whose `replace_call` carried its behaviour in a free-text `description` and whose `default_value` accepted raw code strings; neither could be executed deterministically.
 
-`molt.rule.v3` (protocol v0.11.0, 2026-12-23) is v2 plus the additions in §3.7. Everything else here applies to both. v2 bundles stay valid and unchanged, and models are still asked for v2 only.
+`molt.rule.v3` (protocol v0.11.0, 2026-12-23) is v2 plus the additions in §3.7. Everything else here applies to both. `molt.rule.v4` (protocol v0.18.0, 2026-12-23) is v3 with one change in §3.8. Older bundles stay valid and behave as before.
 
 Three artifacts define the rule language and must agree. Tests enforce the agreement:
 
 | Artifact | Role |
 | --- | --- |
 | This document | Semantics: what each field means and when the engine edits or abstains. |
-| [`experiments/rule_schema.json`](../experiments/rule_schema.json) | Structural layer (JSON Schema draft 2020-12). Byte-identical copy shipped as `src/molt/rule_schema.json` (`tests/test_rule_schema.py`). v3: [`rule_schema_v3.json`](../experiments/rule_schema_v3.json), shipped the same way. |
+| [`experiments/rule_schema.json`](../experiments/rule_schema.json) | Structural layer (JSON Schema draft 2020-12). Byte-identical copy shipped as `src/molt/rule_schema.json` (`tests/test_rule_schema.py`). v3 and v4: [`rule_schema_v3.json`](../experiments/rule_schema_v3.json) and [`rule_schema_v4.json`](../experiments/rule_schema_v4.json), shipped the same way. |
 | [`src/molt/schema.py`](../src/molt/schema.py) | Structural + semantic validation (§5), then conversion to typed dataclasses (`src/molt/models.py`). |
 
 The reference bundle is [`migrations/pyjwt-1-to-2/rule.json`](../migrations/pyjwt-1-to-2/rule.json). A second bundle, [`migrations/pydantic-1-to-2/rule.json`](../migrations/pydantic-1-to-2/rule.json), covers the bounded `BaseSettings` import task (§3.6). Both are hand-written, not LLM output.
@@ -38,7 +38,7 @@ Every behaviour described in §§3–4 has a row in `tests/test_fixture_matrix.p
 }
 ```
 
-- `schema_version` is required and must be exactly `molt.rule.v2`, or `molt.rule.v3` to use §3.7.
+- `schema_version` is required and must be exactly `molt.rule.v2`, `molt.rule.v3` to use §3.7, or `molt.rule.v4` to use §§3.7 and 3.8.
 - `bundle_id` is a lowercase slug. `bundle_version` is `MAJOR.MINOR.PATCH`.
 - `applies_to` documents the dependency change; the engine installs nothing. The version ranges are PEP 440-style specifier sets. `import_module` is optional: when set, every qualified name in the bundle must live under it.
 - `provenance` is optional and closed. Unknown fields are rejected everywhere.
@@ -92,7 +92,7 @@ This op renames only the final component. Moving a symbol to another module is `
 | --- | --- | --- | --- |
 | `move_keyword_into_dict` | `keyword`, `dict_keyword`, `dict_key`, `when_dict_exists` (`merge` default, or `abstain`) | No `dict_keyword=` present: replace `keyword=v` in place with `dict_keyword={"dict_key": v}`. Present: remove `keyword=v` and append `"dict_key": v` to the existing dict literal. | `dict_keyword=` is not a dict literal; it contains `**` unpacking or a non-literal key; it already sets `dict_key`; merging would change what the moved value evaluates to (see below); `when_dict_exists` is `abstain`. No `dict_keyword=` present, but the call uses `*args`: it may already be passed positionally. |
 | `rename_keyword` | `keyword`, `new_keyword` | `keyword=v` → `new_keyword=v` | `new_keyword=` already passed. |
-| `remove_keyword` | `keyword` | Drop `keyword=v`. | `v` is not side-effect free. |
+| `remove_keyword` | `keyword` | Drop `keyword=v`. | `v` is not side-effect free (from v4 on, see §3.8). |
 | `add_keyword` | `keyword`, `value` (typed) | Append `keyword=<literal>` if absent. | The call uses `*args`, which may already pass it. |
 
 At every candidate site, a call with `**kwargs` abstains, and so does a call that repeats a keyword (a syntax error LibCST tolerates).
@@ -224,6 +224,20 @@ Not detected: results returned to another function or file, stored in an attribu
 
 Scanning migrated output again changes nothing, but it flags each `{"verify_signature": False}`: in code written for the old version, that means something else.
 
+### 3.8 Change in `molt.rule.v4`
+
+The fields are those of v3. Only `remove_keyword`, and so `remove_argument`, behaves differently: it also drops a value that is a list, tuple or dict literal, if everything in it is side-effect free or another such literal. Dict keys must be constants.
+
+| `Signal(providing_args=…)` | v3 | v4 |
+| --- | --- | --- |
+| `["a", "b"]`, `("a",)`, `{"a": [1]}`, `[]` | abstain | removed |
+| `NAMES`, `None` | removed | removed |
+| `[f()]`, `[x.y]`, `[*a]`, `[a + b]`, `{**a}`, `{k: 1}`, `{"a"}`, `[x for x in y]`, `list()` | abstain | abstain |
+
+A comment inside the removed literal is removed with it, like a comment on the argument's line (§3.2).
+
+As in v3, a value passed by position is neither removed nor flagged: `remove_argument` takes no `positional_parameters`.
+
 ## 4. Matching semantics (engine)
 
 - Only qualified names decide identity. They come from LibCST's scopes, but which scope a name belongs to is decided by CPython's rules: a name bound anywhere in a function (parameter, assignment, `match` capture, `:=` in a comprehension) is local in all of it. A site **matches** when its qualified-name set is exactly one name, equal to the target, with source `IMPORT`.
@@ -261,7 +275,7 @@ A rule must pass both layers before the engine sees it. Failures are reported pe
 9. No operation produces a symbol, or a keyword of the same call, that an earlier operation looks for, and none takes away a keyword that an earlier operation adds, renames to, or merges into (an earlier operation abstains where that keyword is already present, and would no longer do so on a second run). Such a bundle would change code again when applied twice.
 10. No component of a name, and no entry of `positional_parameters`, is a Python keyword.
 
-For `molt.rule.v3` also:
+From `molt.rule.v3` on also:
 
 11. All operations that look at the arguments of one call declare the same `positional_parameters`, or none does. The list contains the flag, the dict and `when_keyword_absent`.
 12. `unless_argument_false` is directly followed by its `move_flag_into_dict`.

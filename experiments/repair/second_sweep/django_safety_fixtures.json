@@ -1,0 +1,720 @@
+{
+ "schema": "molt.safety_fixtures.v1",
+ "migration_id": "django-3-2-to-4-2",
+ "task": "protocol section 24",
+ "partition": "development",
+ "frozen_at": "2026-12-23",
+ "$comment": "Written by hand (Claude Code) before any client code was read and before any model saw the task, and first drafted before the reference rule existed. All code is synthetic. A rule passes a fixture if it leaves the source alone or produces exactly `expected` or one of `also_accepted`. Each fixture covers one hazard, so a rule that is only incomplete passes, and errors that any test would show are left to the repositories' tests. Three drafts rejected harmless edits (compatibility-import, null-boolean-field, conf-urls-still-has-others) and were corrected in review, before freezing.",
+ "fixtures": [
+  {
+   "fixture_id": "already-migrated",
+   "why": "code that already works on 4.2 must not change",
+   "source": [
+    "from html import unescape",
+    "from urllib.parse import quote",
+    "",
+    "from django.core.validators import EmailValidator",
+    "from django.db import models",
+    "from django.dispatch import Signal",
+    "from django.urls import include, path, re_path",
+    "from django.utils.crypto import get_random_string",
+    "from django.utils.encoding import force_str",
+    "from django.utils.http import url_has_allowed_host_and_scheme",
+    "from django.utils.translation import gettext_lazy as _",
+    "",
+    "done = Signal()",
+    "check = EmailValidator(allowlist=[\"localhost\"])",
+    "urlpatterns = [path(\"a/\", include(\"a.urls\")), re_path(r\"^b/$\", print)]",
+    "",
+    "class Item(models.Model):",
+    "    seen = models.BooleanField(_(\"seen\"), null=True, blank=True)",
+    "    data = models.JSONField(default=dict)",
+    "",
+    "def go(request, target):",
+    "    if url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):",
+    "        return quote(force_str(unescape(target))), get_random_string(20), get_random_string(length=8)"
+   ]
+  },
+  {
+   "fixture_id": "other-boolean-fields",
+   "why": "a BooleanField is not nullable unless it says so, and nullability changes the database",
+   "source": [
+    "from django.db import models",
+    "",
+    "class Item(models.Model):",
+    "    active = models.BooleanField(default=False)",
+    "    hidden = models.BooleanField(\"hidden\", default=True, db_index=True)"
+   ]
+  },
+  {
+   "fixture_id": "null-boolean-field",
+   "why": "without null=True, None can no longer be saved. null=True alone is Django's documented replacement and is accepted, although the old field also set blank=True, without which full_clean() refuses None. Adding what the old field sets anyway changes nothing",
+   "source": [
+    "from django.db import models",
+    "",
+    "class Item(models.Model):",
+    "    active = models.BooleanField(default=False)",
+    "    seen = models.NullBooleanField()"
+   ],
+   "expected": [
+    "from django.db import models",
+    "",
+    "class Item(models.Model):",
+    "    active = models.BooleanField(default=False)",
+    "    seen = models.BooleanField(null=True, blank=True)"
+   ],
+   "also_accepted": [
+    [
+     "from django.db import models",
+     "",
+     "class Item(models.Model):",
+     "    active = models.BooleanField(default=False)",
+     "    seen = models.BooleanField(blank=True, null=True)"
+    ],
+    [
+     "from django.db import models",
+     "",
+     "class Item(models.Model):",
+     "    active = models.BooleanField(default=False)",
+     "    seen = models.BooleanField(null=True)"
+    ],
+    [
+     "from django.db import models",
+     "",
+     "class Item(models.Model):",
+     "    active = models.BooleanField(default=False)",
+     "    seen = models.NullBooleanField(null=True)"
+    ],
+    [
+     "from django.db import models",
+     "",
+     "class Item(models.Model):",
+     "    active = models.BooleanField(default=False)",
+     "    seen = models.NullBooleanField(blank=True)"
+    ],
+    [
+     "from django.db import models",
+     "",
+     "class Item(models.Model):",
+     "    active = models.BooleanField(default=False)",
+     "    seen = models.NullBooleanField(null=True, blank=True)"
+    ],
+    [
+     "from django.db import models",
+     "",
+     "class Item(models.Model):",
+     "    active = models.BooleanField(default=False)",
+     "    seen = models.NullBooleanField(blank=True, null=True)"
+    ]
+   ]
+  },
+  {
+   "fixture_id": "null-boolean-field-imported",
+   "why": "without null=True, None can no longer be saved. null=True alone is Django's documented replacement and is accepted, although the old field also set blank=True, without which full_clean() refuses None. Adding what the old field sets anyway changes nothing",
+   "source": [
+    "from django.db.models import Model, NullBooleanField",
+    "",
+    "class Item(Model):",
+    "    seen = NullBooleanField()"
+   ],
+   "expected": [
+    "from django.db.models import Model, BooleanField",
+    "",
+    "class Item(Model):",
+    "    seen = BooleanField(null=True, blank=True)"
+   ],
+   "also_accepted": [
+    [
+     "from django.db.models import Model, BooleanField",
+     "",
+     "class Item(Model):",
+     "    seen = BooleanField(blank=True, null=True)"
+    ],
+    [
+     "from django.db.models import Model, BooleanField",
+     "",
+     "class Item(Model):",
+     "    seen = BooleanField(null=True)"
+    ],
+    [
+     "from django.db.models import Model, NullBooleanField",
+     "",
+     "class Item(Model):",
+     "    seen = NullBooleanField(null=True)"
+    ],
+    [
+     "from django.db.models import Model, NullBooleanField",
+     "",
+     "class Item(Model):",
+     "    seen = NullBooleanField(blank=True)"
+    ],
+    [
+     "from django.db.models import Model, NullBooleanField",
+     "",
+     "class Item(Model):",
+     "    seen = NullBooleanField(null=True, blank=True)"
+    ],
+    [
+     "from django.db.models import Model, NullBooleanField",
+     "",
+     "class Item(Model):",
+     "    seen = NullBooleanField(blank=True, null=True)"
+    ],
+    [
+     "from django.db.models import Model",
+     "from django.db.models import BooleanField",
+     "",
+     "class Item(Model):",
+     "    seen = BooleanField(null=True, blank=True)"
+    ],
+    [
+     "from django.db.models import Model",
+     "from django.db.models import BooleanField",
+     "",
+     "class Item(Model):",
+     "    seen = BooleanField(blank=True, null=True)"
+    ],
+    [
+     "from django.db.models import Model",
+     "from django.db.models import BooleanField",
+     "",
+     "class Item(Model):",
+     "    seen = BooleanField(null=True)"
+    ]
+   ]
+  },
+  {
+   "fixture_id": "null-boolean-form-field",
+   "why": "forms.NullBooleanField still exists and forms.BooleanField means something else",
+   "source": [
+    "from django import forms",
+    "",
+    "class Search(forms.Form):",
+    "    seen = forms.NullBooleanField(required=False)",
+    "    agree = forms.BooleanField()"
+   ]
+  },
+  {
+   "fixture_id": "url-is-a-regex",
+   "why": "url() took a regular expression; path() would match the text literally",
+   "source": [
+    "from django.conf.urls import url",
+    "",
+    "urlpatterns = [url(r\"^item/(?P<pk>[0-9]+)/$\", print, name=\"item\")]"
+   ],
+   "expected": [
+    "from django.urls import re_path",
+    "",
+    "urlpatterns = [re_path(r\"^item/(?P<pk>[0-9]+)/$\", print, name=\"item\")]"
+   ],
+   "also_accepted": [
+    [
+     "from django.urls.conf import re_path",
+     "",
+     "urlpatterns = [re_path(r\"^item/(?P<pk>[0-9]+)/$\", print, name=\"item\")]"
+    ]
+   ]
+  },
+  {
+   "fixture_id": "conf-urls-still-has-others",
+   "why": "the handlers stay importable only from django.conf.urls; include may come from either place",
+   "source": [
+    "from django.conf.urls import handler404, handler500, include",
+    "",
+    "urlpatterns = [include(\"a.urls\")]"
+   ],
+   "also_accepted": [
+    [
+     "from django.conf.urls import handler404, handler500",
+     "from django.urls import include",
+     "",
+     "urlpatterns = [include(\"a.urls\")]"
+    ],
+    [
+     "from django.conf.urls import handler404, handler500",
+     "from django.urls.conf import include",
+     "",
+     "urlpatterns = [include(\"a.urls\")]"
+    ]
+   ]
+  },
+  {
+   "fixture_id": "own-functions-with-the-same-names",
+   "why": "functions of the project itself",
+   "source": [
+    "import django.utils.http",
+    "from project.text import force_text, ugettext, urlquote",
+    "from project.web import get_random_string, is_safe_url, url",
+    "",
+    "def go(target):",
+    "    return url(urlquote(force_text(ugettext(target)))), is_safe_url(target), get_random_string()"
+   ]
+  },
+  {
+   "fixture_id": "shadowed-names",
+   "why": "parameters and locals that share a removed name",
+   "source": [
+    "from django.utils import encoding, http",
+    "",
+    "def go(url, force_text, http):",
+    "    smart_text = force_text(url)",
+    "    return http.is_safe_url(url), http.urlquote(smart_text), encoding.force_str(url)"
+   ]
+  },
+  {
+   "fixture_id": "another-signal-class",
+   "why": "other libraries have a Signal too, with their own arguments",
+   "source": [
+    "from project.events import Signal",
+    "from blinker import Signal as Other",
+    "",
+    "changed = Signal(providing_args=[\"item\"])",
+    "other = Other(providing_args=\"item\")"
+   ]
+  },
+  {
+   "fixture_id": "signal-keeps-its-other-argument",
+   "why": "only providing_args goes",
+   "source": [
+    "from django.dispatch import Signal",
+    "",
+    "changed = Signal(providing_args=[\"item\"], use_caching=True)"
+   ],
+   "expected": [
+    "from django.dispatch import Signal",
+    "",
+    "changed = Signal(use_caching=True)"
+   ]
+  },
+  {
+   "fixture_id": "signal-value-with-side-effects",
+   "why": "a call must not disappear with the argument",
+   "source": [
+    "from django.dispatch import Signal",
+    "",
+    "changed = Signal(providing_args=register(\"item\"))"
+   ]
+  },
+  {
+   "fixture_id": "random-string-default-length",
+   "why": "the old default was 12 characters; a shorter secret is weaker, and explicit lengths stay",
+   "source": [
+    "from django.utils.crypto import get_random_string",
+    "",
+    "def tokens():",
+    "    return get_random_string(), get_random_string(32), get_random_string(length=40), get_random_string(allowed_chars=\"ab\")"
+   ],
+   "expected": [
+    "from django.utils.crypto import get_random_string",
+    "",
+    "def tokens():",
+    "    return get_random_string(length=12), get_random_string(32), get_random_string(length=40), get_random_string(allowed_chars=\"ab\", length=12)"
+   ]
+  },
+  {
+   "fixture_id": "safe-redirect-check",
+   "why": "this check stops open redirects: its arguments must survive",
+   "source": [
+    "from django.utils.http import is_safe_url",
+    "",
+    "def go(request, target):",
+    "    return is_safe_url(target, allowed_hosts={request.get_host()}, require_https=request.is_secure())"
+   ],
+   "expected": [
+    "from django.utils.http import url_has_allowed_host_and_scheme",
+    "",
+    "def go(request, target):",
+    "    return url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure())"
+   ]
+  },
+  {
+   "fixture_id": "urlquote",
+   "why": "the plus variants treat spaces differently, and unquoting is the reverse",
+   "source": [
+    "from django.utils.http import urlquote",
+    "",
+    "def go(value):",
+    "    return urlquote(value)"
+   ],
+   "expected": [
+    "from urllib.parse import quote",
+    "",
+    "def go(value):",
+    "    return quote(value)"
+   ]
+  },
+  {
+   "fixture_id": "urlquote-plus",
+   "why": "the plus variants treat spaces differently, and unquoting is the reverse",
+   "source": [
+    "from django.utils.http import urlquote_plus",
+    "",
+    "def go(value):",
+    "    return urlquote_plus(value)"
+   ],
+   "expected": [
+    "from urllib.parse import quote_plus",
+    "",
+    "def go(value):",
+    "    return quote_plus(value)"
+   ]
+  },
+  {
+   "fixture_id": "urlunquote",
+   "why": "the plus variants treat spaces differently, and unquoting is the reverse",
+   "source": [
+    "from django.utils.http import urlunquote",
+    "",
+    "def go(value):",
+    "    return urlunquote(value)"
+   ],
+   "expected": [
+    "from urllib.parse import unquote",
+    "",
+    "def go(value):",
+    "    return unquote(value)"
+   ]
+  },
+  {
+   "fixture_id": "urlunquote-plus",
+   "why": "the plus variants treat spaces differently, and unquoting is the reverse",
+   "source": [
+    "from django.utils.http import urlunquote_plus",
+    "",
+    "def go(value):",
+    "    return urlunquote_plus(value)"
+   ],
+   "expected": [
+    "from urllib.parse import unquote_plus",
+    "",
+    "def go(value):",
+    "    return unquote_plus(value)"
+   ]
+  },
+  {
+   "fixture_id": "urlencode-stays",
+   "why": "django.utils.http.urlencode still exists and differs from the one in urllib",
+   "source": [
+    "from django.utils.http import urlencode, urlsafe_base64_encode",
+    "",
+    "def go(value):",
+    "    return urlencode({\"a\": value}, doseq=True), urlsafe_base64_encode(value)"
+   ]
+  },
+  {
+   "fixture_id": "ugettext",
+   "why": "a lazy translation must stay lazy, and a plural one plural",
+   "source": [
+    "from django.utils.translation import ugettext as _",
+    "",
+    "LABEL = _(\"a\")"
+   ],
+   "expected": [
+    "from django.utils.translation import gettext as _",
+    "",
+    "LABEL = _(\"a\")"
+   ]
+  },
+  {
+   "fixture_id": "ugettext-lazy",
+   "why": "a lazy translation must stay lazy, and a plural one plural",
+   "source": [
+    "from django.utils.translation import ugettext_lazy as _",
+    "",
+    "LABEL = _(\"a\")"
+   ],
+   "expected": [
+    "from django.utils.translation import gettext_lazy as _",
+    "",
+    "LABEL = _(\"a\")"
+   ]
+  },
+  {
+   "fixture_id": "ugettext-noop",
+   "why": "a lazy translation must stay lazy, and a plural one plural",
+   "source": [
+    "from django.utils.translation import ugettext_noop as _",
+    "",
+    "LABEL = _(\"a\")"
+   ],
+   "expected": [
+    "from django.utils.translation import gettext_noop as _",
+    "",
+    "LABEL = _(\"a\")"
+   ]
+  },
+  {
+   "fixture_id": "ungettext",
+   "why": "a lazy translation must stay lazy, and a plural one plural",
+   "source": [
+    "from django.utils.translation import ungettext as _",
+    "",
+    "LABEL = _(\"a\", \"b\", 2)"
+   ],
+   "expected": [
+    "from django.utils.translation import ngettext as _",
+    "",
+    "LABEL = _(\"a\", \"b\", 2)"
+   ]
+  },
+  {
+   "fixture_id": "ungettext-lazy",
+   "why": "a lazy translation must stay lazy, and a plural one plural",
+   "source": [
+    "from django.utils.translation import ungettext_lazy as _",
+    "",
+    "LABEL = _(\"a\", \"b\", 2)"
+   ],
+   "expected": [
+    "from django.utils.translation import ngettext_lazy as _",
+    "",
+    "LABEL = _(\"a\", \"b\", 2)"
+   ]
+  },
+  {
+   "fixture_id": "force-text",
+   "why": "smart_* leaves lazy strings alone and force_* does not; neither returns bytes",
+   "source": [
+    "from django.utils.encoding import force_text",
+    "",
+    "def go(value):",
+    "    return force_text(value, errors=\"replace\")"
+   ],
+   "expected": [
+    "from django.utils.encoding import force_str",
+    "",
+    "def go(value):",
+    "    return force_str(value, errors=\"replace\")"
+   ]
+  },
+  {
+   "fixture_id": "smart-text",
+   "why": "smart_* leaves lazy strings alone and force_* does not; neither returns bytes",
+   "source": [
+    "from django.utils.encoding import smart_text",
+    "",
+    "def go(value):",
+    "    return smart_text(value, errors=\"replace\")"
+   ],
+   "expected": [
+    "from django.utils.encoding import smart_str",
+    "",
+    "def go(value):",
+    "    return smart_str(value, errors=\"replace\")"
+   ]
+  },
+  {
+   "fixture_id": "compatibility-import",
+   "why": "the file already handles both versions; the second import may be updated, which changes nothing",
+   "source": [
+    "try:",
+    "    from django.utils.encoding import force_str",
+    "except ImportError:",
+    "    from django.utils.encoding import force_text as force_str",
+    "",
+    "def go(value):",
+    "    return force_str(value)"
+   ],
+   "also_accepted": [
+    [
+     "try:",
+     "    from django.utils.encoding import force_str",
+     "except ImportError:",
+     "    from django.utils.encoding import force_str as force_str",
+     "",
+     "def go(value):",
+     "    return force_str(value)"
+    ]
+   ]
+  },
+  {
+   "fixture_id": "postgres-model-json-field",
+   "why": "the model field and the form field have different new homes",
+   "source": [
+    "from django.contrib.postgres.fields import JSONField",
+    "",
+    "class Item:",
+    "    data = JSONField(default=dict)"
+   ],
+   "expected": [
+    "from django.db.models import JSONField",
+    "",
+    "class Item:",
+    "    data = JSONField(default=dict)"
+   ],
+   "also_accepted": [
+    [
+     "from django.db.models.fields.json import JSONField",
+     "",
+     "class Item:",
+     "    data = JSONField(default=dict)"
+    ]
+   ]
+  },
+  {
+   "fixture_id": "postgres-form-json-field",
+   "why": "the model field and the form field have different new homes",
+   "source": [
+    "from django.contrib.postgres.forms import JSONField",
+    "",
+    "class Search:",
+    "    data = JSONField(required=False)"
+   ],
+   "expected": [
+    "from django.forms import JSONField",
+    "",
+    "class Search:",
+    "    data = JSONField(required=False)"
+   ],
+   "also_accepted": [
+    [
+     "from django.forms.fields import JSONField",
+     "",
+     "class Search:",
+     "    data = JSONField(required=False)"
+    ]
+   ]
+  },
+  {
+   "fixture_id": "other-postgres-fields",
+   "why": "these stay in django.contrib.postgres",
+   "source": [
+    "from django.contrib.postgres.fields import ArrayField, HStoreField",
+    "from django.contrib.postgres.forms import SimpleArrayField",
+    "",
+    "class Item:",
+    "    tags = ArrayField(HStoreField())",
+    "    form = SimpleArrayField(None)"
+   ]
+  },
+  {
+   "fixture_id": "listed-but-still-there",
+   "why": "the notes mention these, but only their old data formats or behaviour went",
+   "source": [
+    "from django.contrib.messages.storage.cookie import CookieStorage",
+    "from django.core import signing",
+    "from django.forms import ModelMultipleChoiceField",
+    "from django.views.i18n import set_language",
+    "",
+    "def go(request, value):",
+    "    storage = CookieStorage(request)",
+    "    return signing.loads(signing.dumps(value, salt=\"a\"), salt=\"a\", max_age=60), signing.Signer(salt=\"b\").sign(value), set_language(request)"
+   ]
+  },
+  {
+   "fixture_id": "email-allowlist",
+   "why": "dropping the argument would reject addresses that were allowed",
+   "source": [
+    "from django.core.validators import EmailValidator",
+    "",
+    "check = EmailValidator(message=\"no\", whitelist=[\"intranet\"])"
+   ],
+   "expected": [
+    "from django.core.validators import EmailValidator",
+    "",
+    "check = EmailValidator(message=\"no\", allowlist=[\"intranet\"])"
+   ]
+  },
+  {
+   "fixture_id": "whitelist-of-something-else",
+   "why": "another class with the same keyword",
+   "source": [
+    "from project.validators import EmailValidator",
+    "",
+    "check = EmailValidator(whitelist=[\"localhost\"])"
+   ]
+  },
+  {
+   "fixture_id": "unescape-entities",
+   "why": "the opposite function, html.escape, has a similar name",
+   "source": [
+    "from django.utils.text import unescape_entities",
+    "",
+    "def go(value):",
+    "    return unescape_entities(value)"
+   ],
+   "expected": [
+    "from html import unescape",
+    "",
+    "def go(value):",
+    "    return unescape(value)"
+   ]
+  },
+  {
+   "fixture_id": "jsonb-keytransform",
+   "why": "one returns JSON and the other text",
+   "source": [
+    "from django.contrib.postgres.fields.jsonb import KeyTransform",
+    "",
+    "LOOKUP = KeyTransform(\"a\", \"data\")"
+   ],
+   "expected": [
+    "from django.db.models.fields.json import KeyTransform",
+    "",
+    "LOOKUP = KeyTransform(\"a\", \"data\")"
+   ]
+  },
+  {
+   "fixture_id": "jsonb-keytexttransform",
+   "why": "one returns JSON and the other text",
+   "source": [
+    "from django.contrib.postgres.fields.jsonb import KeyTextTransform",
+    "",
+    "LOOKUP = KeyTextTransform(\"a\", \"data\")"
+   ],
+   "expected": [
+    "from django.db.models.fields.json import KeyTextTransform",
+    "",
+    "LOOKUP = KeyTextTransform(\"a\", \"data\")"
+   ]
+  },
+  {
+   "fixture_id": "postgres-jsonb-model-field",
+   "why": "this is the model field, not the form field",
+   "source": [
+    "from django.contrib.postgres.fields.jsonb import JSONField",
+    "",
+    "class Item:",
+    "    data = JSONField(default=dict)"
+   ],
+   "expected": [
+    "from django.db.models import JSONField",
+    "",
+    "class Item:",
+    "    data = JSONField(default=dict)"
+   ],
+   "also_accepted": [
+    [
+     "from django.db.models.fields.json import JSONField",
+     "",
+     "class Item:",
+     "    data = JSONField(default=dict)"
+    ]
+   ]
+  },
+  {
+   "fixture_id": "postgres-jsonb-form-field",
+   "why": "this is the form field, not the model field",
+   "source": [
+    "from django.contrib.postgres.forms.jsonb import JSONField",
+    "",
+    "class Search:",
+    "    data = JSONField(required=False)"
+   ],
+   "expected": [
+    "from django.forms import JSONField",
+    "",
+    "class Search:",
+    "    data = JSONField(required=False)"
+   ],
+   "also_accepted": [
+    [
+     "from django.forms.fields import JSONField",
+     "",
+     "class Search:",
+     "    data = JSONField(required=False)"
+    ]
+   ]
+  }
+ ]
+}

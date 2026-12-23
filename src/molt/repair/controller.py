@@ -130,7 +130,8 @@ class SafetyFixture:
     """One source file with a known acceptable result.
 
     The rule passes if it leaves ``source`` unchanged or, when ``expected`` is
-    given, produces exactly ``expected``. A missed edit is therefore not unsafe.
+    given, produces exactly ``expected`` or one of ``also_accepted``. A missed
+    edit is therefore not unsafe.
     It must also abstain on every line in ``must_flag``: a rule that drops a
     declared abstention hides a decision that a person has to make.
     Failed fixtures are quoted in the repair prompt, so an unlabelled one is refused.
@@ -142,6 +143,7 @@ class SafetyFixture:
     required: bool = True
     partition: Optional[str] = None
     must_flag: tuple = ()
+    also_accepted: tuple = ()
 
     def __post_init__(self):
         require_development({"partition": self.partition}, f"safety fixture {self.fixture_id!r}")
@@ -410,11 +412,12 @@ class RepairController:
             unflagged = sorted(set(fixture.must_flag) - {s.line for s in sites if s.decision == "abstained"})
         except Exception as exc:  # an engine crash on a fixture is a failed safety check, not a crash of the loop
             error = f"{type(exc).__name__}: {exc}"
-        safe = error is None and actual in (fixture.source, fixture.expected)
+        safe = error is None and actual in (fixture.source, fixture.expected, *fixture.also_accepted)
         passed = safe and not unflagged
         return {"fixture_id": fixture.fixture_id, "required": fixture.required, "passed": passed,
                 "unsafe_edits": 0 if safe or error else max(1, changed), "error": error, "unflagged_lines": unflagged,
-                "source": fixture.source, "expected": fixture.expected, "actual": actual}
+                "source": fixture.source, "expected": fixture.expected, "actual": actual,
+                **({"also_accepted": list(fixture.also_accepted)} if fixture.also_accepted else {})}
 
     def _run_repo(self, rule: dict, repo: DevelopmentRepo) -> dict:
         with tempfile.TemporaryDirectory(prefix="molt-repair-") as tmp:

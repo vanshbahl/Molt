@@ -320,6 +320,26 @@ def test_remove_argument_with_side_effects_abstains():
     assert out == src and "side effects" in abstained(sites)[0].reason
 
 
+REMOVABLE_FROM_V4 = ['["a", "b"]', '("a",)', '{"a": [1], 2: (x,)}', "[]", "()", "{}", '[\n    "a",  # first\n    "b",\n]']
+NEVER_REMOVABLE = ["[f()]", "[x.y]", "[*a]", "[a + b]", "{**a}", "{k: 1}", '{"a"}', "[x for x in y]", "list()", "[(y := 1)]", '[f"{x}"]', "[a[0]]"]
+
+
+@pytest.mark.parametrize("value", REMOVABLE_FROM_V4 + NEVER_REMOVABLE)
+@pytest.mark.parametrize("op", [
+    {"op": "remove_argument", "id": "rem", "target_call": "jwt.decode", "arg_name": "leeway"},
+    {"op": "replace_call", "id": "rem", "target_call": "jwt.decode", "trigger_keyword": "leeway",
+     "argument_edits": [{"kind": "remove_keyword", "keyword": "leeway"}]}], ids=lambda op: op["op"])
+def test_literal_containers_are_removed_only_from_v4_on(op, value):
+    data = {**json.loads(RULE_PATH.read_text()), "operations": [op]}
+    src = f"import jwt\njwt.decode(t, leeway={value}, key=k)\n"
+    for version in ("molt.rule.v2", "molt.rule.v3", "molt.rule.v4"):
+        out, sites = transform_source(src, parse_rule({**data, "schema_version": version}))
+        if version == "molt.rule.v4" and value in REMOVABLE_FROM_V4:
+            assert out == "import jwt\njwt.decode(t, key=k)\n" and len(changed(sites)) == 1
+        else:
+            assert out == src and "side effects" in abstained(sites)[0].reason
+
+
 def test_rename_argument_collision_abstains():
     rule = custom_rule({"op": "rename_argument", "id": "ren", "target_call": "jwt.decode", "old_arg_name": "a", "new_arg_name": "b"})
     src = "import jwt\njwt.decode(t, a=1, b=2)\n"

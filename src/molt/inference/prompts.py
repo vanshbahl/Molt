@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from ..models import SCHEMA_VERSION, SCHEMA_VERSION_3
+from ..models import SCHEMA_VERSION, WITH_V3_OPERATIONS
 from .evidence import EvidencePacket, sha256_text
 
 PROMPT_VERSION = "0.1.0"
@@ -46,10 +46,10 @@ _V3_OPERATIONS = "replace_call, move_flag_into_dict, remove_result_method, and a
 
 
 def system_prompt(rule_schema_version: str = SCHEMA_VERSION) -> str:
-    """The pilot's prompt for v2; for v3 the same text with v3's two extra operations."""
+    """The pilot's prompt for v2; for v3 and v4 the same text with v3's two extra operations."""
     if rule_schema_version == SCHEMA_VERSION:
         return SYSTEM_PROMPT
-    if rule_schema_version != SCHEMA_VERSION_3:
+    if rule_schema_version not in WITH_V3_OPERATIONS:
         raise ValueError(f"no system prompt for {rule_schema_version!r}")
     return SYSTEM_PROMPT.replace("replace_call, and abstain.", _V3_OPERATIONS)
 

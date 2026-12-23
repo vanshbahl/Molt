@@ -488,7 +488,7 @@ An undeclared feasibility-only pilot is not a completed V1 study; a three-migrat
 
 1. **Close M4.** A person fills in the last column of [failure_causes.md](../experiments/verification/failure_causes.md).
 2. **Run Phase 6 screening** from the [candidate list](../experiments/screening/README.md) under protocol §§15–16, after §16 is reviewed and the task is chosen. None of the four development repositories was found by that procedure.
-3. **Test repair on a harder migration**, as the operator chose after the first sweep selected a cap of 1 ([protocol §23](../experiments/protocol.md)). The operator approved Django 3.2 → 4.2, once, with stop rules ([protocol §24](../experiments/protocol.md)).
+3. **Test repair on a harder migration**, as the operator chose after the first sweep selected a cap of 1 ([protocol §23](../experiments/protocol.md)). The operator approved Django 3.2 → 4.2, once, with stop rules ([protocol §24](../experiments/protocol.md)). Rule schema v4 and the safety fixtures are done. The packet waits for approval, and nothing has been screened.
 4. **Measure arms A and B** on a development repository, after the [three decisions listed here](../experiments/direct/README.md#before-a-live-run).
 
 ## Decision status after this documentation pass

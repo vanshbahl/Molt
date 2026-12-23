@@ -1,0 +1,259 @@
+{
+  "note": "Synthetic snippets. No client repository and no model.",
+  "old": "3.2.25",
+  "new": "4.2.16",
+  "interpreter": "Python 3.10.10",
+  "cases": [
+    {
+      "case": "translation alias",
+      "old_version": {
+        "ok": true,
+        "result": "a"
+      },
+      "new_version": {
+        "ok": false,
+        "error": "ImportError: cannot import name 'ugettext_lazy' from 'django.utils.translation'"
+      },
+      "sites": {
+        "changed": 1,
+        "abstained": 0
+      },
+      "migrated_on_new_version": {
+        "ok": true,
+        "result": "a"
+      },
+      "breaks": true,
+      "fixed_by_rule": true
+    },
+    {
+      "case": "force_text",
+      "old_version": {
+        "ok": true,
+        "result": "a"
+      },
+      "new_version": {
+        "ok": false,
+        "error": "ImportError: cannot import name 'force_text' from 'django.utils.encoding'"
+      },
+      "sites": {
+        "changed": 1,
+        "abstained": 0
+      },
+      "migrated_on_new_version": {
+        "ok": true,
+        "result": "a"
+      },
+      "breaks": true,
+      "fixed_by_rule": true
+    },
+    {
+      "case": "is_safe_url",
+      "old_version": {
+        "ok": true,
+        "result": false
+      },
+      "new_version": {
+        "ok": false,
+        "error": "AttributeError: module 'django.utils.http' has no attribute 'is_safe_url'"
+      },
+      "sites": {
+        "changed": 1,
+        "abstained": 0
+      },
+      "migrated_on_new_version": {
+        "ok": true,
+        "result": false
+      },
+      "breaks": true,
+      "fixed_by_rule": true
+    },
+    {
+      "case": "urlquote",
+      "old_version": {
+        "ok": true,
+        "result": "a%20b/c"
+      },
+      "new_version": {
+        "ok": false,
+        "error": "ImportError: cannot import name 'urlquote' from 'django.utils.http'"
+      },
+      "sites": {
+        "changed": 1,
+        "abstained": 0
+      },
+      "migrated_on_new_version": {
+        "ok": true,
+        "result": "a%20b/c"
+      },
+      "breaks": true,
+      "fixed_by_rule": true
+    },
+    {
+      "case": "url to re_path",
+      "old_version": {
+        "ok": true,
+        "result": "^a/$"
+      },
+      "new_version": {
+        "ok": false,
+        "error": "ImportError: cannot import name 'url' from 'django.conf.urls'"
+      },
+      "sites": {
+        "changed": 1,
+        "abstained": 0
+      },
+      "migrated_on_new_version": {
+        "ok": true,
+        "result": "^a/$"
+      },
+      "breaks": true,
+      "fixed_by_rule": true
+    },
+    {
+      "case": "url, re_path already imported",
+      "old_version": {
+        "ok": true,
+        "result": [
+          "^a/$",
+          "^a/$"
+        ]
+      },
+      "new_version": {
+        "ok": false,
+        "error": "ImportError: cannot import name 'url' from 'django.conf.urls'"
+      },
+      "sites": {
+        "changed": 0,
+        "abstained": 1
+      },
+      "migrated_on_new_version": {
+        "ok": false,
+        "error": "ImportError: cannot import name 'url' from 'django.conf.urls'"
+      },
+      "breaks": true,
+      "fixed_by_rule": false
+    },
+    {
+      "case": "url as an attribute",
+      "old_version": {
+        "ok": true,
+        "result": "^a/$"
+      },
+      "new_version": {
+        "ok": false,
+        "error": "AttributeError: module 'django.conf.urls' has no attribute 'url'"
+      },
+      "sites": {
+        "changed": 0,
+        "abstained": 1
+      },
+      "migrated_on_new_version": {
+        "ok": false,
+        "error": "AttributeError: module 'django.conf.urls' has no attribute 'url'"
+      },
+      "breaks": true,
+      "fixed_by_rule": false
+    },
+    {
+      "case": "get_random_string without length",
+      "old_version": {
+        "ok": true,
+        "result": [
+          12,
+          5
+        ]
+      },
+      "new_version": {
+        "ok": false,
+        "error": "TypeError: get_random_string() missing 1 required positional argument: 'length'"
+      },
+      "sites": {
+        "changed": 1,
+        "abstained": 0
+      },
+      "migrated_on_new_version": {
+        "ok": true,
+        "result": [
+          12,
+          5
+        ]
+      },
+      "breaks": true,
+      "fixed_by_rule": true
+    },
+    {
+      "case": "Signal(providing_args=[...])",
+      "old_version": {
+        "ok": true,
+        "result": "Signal"
+      },
+      "new_version": {
+        "ok": false,
+        "error": "TypeError: Signal.__init__() got an unexpected keyword argument 'providing_args'"
+      },
+      "sites": {
+        "changed": 1,
+        "abstained": 0
+      },
+      "migrated_on_new_version": {
+        "ok": true,
+        "result": "Signal"
+      },
+      "breaks": true,
+      "fixed_by_rule": true
+    },
+    {
+      "case": "NullBooleanField, use only",
+      "old_version": {
+        "ok": true,
+        "result": true
+      },
+      "new_version": {
+        "ok": true,
+        "result": true
+      },
+      "sites": {
+        "changed": 2,
+        "abstained": 0
+      },
+      "migrated_on_new_version": {
+        "ok": true,
+        "result": true
+      },
+      "breaks": false,
+      "fixed_by_rule": false
+    },
+    {
+      "case": "NullBooleanField, with system check",
+      "old_version": {
+        "ok": true,
+        "result": [
+          true,
+          []
+        ]
+      },
+      "new_version": {
+        "ok": true,
+        "result": [
+          true,
+          [
+            "fields.E903"
+          ]
+        ]
+      },
+      "sites": {
+        "changed": 2,
+        "abstained": 0
+      },
+      "migrated_on_new_version": {
+        "ok": true,
+        "result": [
+          true,
+          []
+        ]
+      },
+      "breaks": true,
+      "fixed_by_rule": true
+    }
+  ]
+}

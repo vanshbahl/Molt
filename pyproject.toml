@@ -25,7 +25,7 @@ molt = "molt.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-molt = ["rule_schema.json", "rule_schema_v3.json", "baselines/data/*.json"]
+molt = ["rule_schema.json", "rule_schema_v3.json", "rule_schema_v4.json", "baselines/data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

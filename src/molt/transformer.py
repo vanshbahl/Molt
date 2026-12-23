@@ -370,7 +370,7 @@ def _apply_edit(args: _CommaList, edit: ArgumentEdit, fstring_quotes: tuple, par
         return args.replace(idx, arg.with_changes(keyword=arg.keyword.with_changes(value=edit.new_keyword)))
 
     if edit.kind == "remove_keyword":
-        if not is_side_effect_free(arg.value):
+        if not (_is_inert(arg.value) if edit.literal_containers else is_side_effect_free(arg.value)):
             return Unsafe(f"{edit.keyword}= value may have side effects; removing it would change behaviour")
         return args.remove(idx)
 

@@ -5,7 +5,7 @@ rule:
 
 1. ``structural_errors``: the canonical JSON Schema
    (``experiments/rule_schema.json``, shipped as ``molt/rule_schema.json``;
-   ``rule_schema_v3.json`` for bundles that declare ``molt.rule.v3``).
+   ``rule_schema_v3.json`` and ``rule_schema_v4.json`` for bundles that declare those versions).
 2. ``semantic_errors``: cross-field rules JSON Schema cannot express
    (DOCS/RULE_SPEC.md section 5).
 
@@ -32,6 +32,8 @@ from .models import (
     ArgumentEdit,
     SCHEMA_VERSION,
     SCHEMA_VERSION_3,
+    SCHEMA_VERSION_4,
+    WITH_V3_OPERATIONS,
     ChangeImport,
     MoveFlagIntoDict,
     RemoveResultMethod,
@@ -57,7 +59,8 @@ class RuleValidationError(ValueError):
         super().__init__("; ".join(str(i) for i in self.issues))
 
 
-_SCHEMA_FILES = {SCHEMA_VERSION: "rule_schema.json", SCHEMA_VERSION_3: "rule_schema_v3.json"}
+_SCHEMA_FILES = {SCHEMA_VERSION: "rule_schema.json", SCHEMA_VERSION_3: "rule_schema_v3.json",
+                 SCHEMA_VERSION_4: "rule_schema_v4.json"}
 
 
 def load_schema(version: str = SCHEMA_VERSION) -> dict:
@@ -100,7 +103,7 @@ def structural_errors(data, version: Optional[str] = None) -> list:
     issues = []
     if version is None:
         declared = data.get("schema_version") if isinstance(data, dict) else None
-        version = SCHEMA_VERSION_3 if declared == SCHEMA_VERSION_3 else SCHEMA_VERSION  # anything else fails v2's own check
+        version = declared if declared in WITH_V3_OPERATIONS else SCHEMA_VERSION  # anything else fails v2's own check
     for err in _validator(version).iter_errors(data):
         for leaf in _leaf_errors(err):
             message = leaf.message
@@ -348,7 +351,7 @@ def semantic_errors(data: dict) -> list:
         for op in ops:
             if op["op"] == "rename_symbol" and op["qualified_new_name"] == old:
                 issues.append(Issue("$.operations", f"rename chain through {old!r} is order-dependent"))
-    issues.extend(_ordering_errors(ops, data["schema_version"] == SCHEMA_VERSION_3))
+    issues.extend(_ordering_errors(ops, data["schema_version"] in WITH_V3_OPERATIONS))
     return issues
 
 
@@ -379,7 +382,7 @@ def _typed_value(raw):
     return None if raw is None else TypedValue(type=raw["type"], value=raw.get("value"))
 
 
-def _edit(raw: dict) -> ArgumentEdit:
+def _edit(raw: dict, literal_containers: bool) -> ArgumentEdit:
     return ArgumentEdit(
         kind=raw["kind"],
         keyword=raw["keyword"],
@@ -388,10 +391,11 @@ def _edit(raw: dict) -> ArgumentEdit:
         when_dict_exists=raw.get("when_dict_exists", "merge"),
         new_keyword=raw.get("new_keyword"),
         value=_typed_value(raw.get("value")),
+        literal_containers=literal_containers,
     )
 
 
-def _operation(raw: dict):
+def _operation(raw: dict, literal_containers: bool = False):
     kind = raw["op"]
     positions = tuple(raw.get("positional_parameters", ()))
     if kind == "rename_symbol":
@@ -399,13 +403,13 @@ def _operation(raw: dict):
     if kind == "change_import":
         return ChangeImport(raw["id"], raw["old_module"], raw["new_module"], raw["name"], raw.get("new_name"))
     if kind == "replace_call":
-        edits = tuple(_edit(e) for e in raw["argument_edits"])
+        edits = tuple(_edit(e, literal_containers) for e in raw["argument_edits"])
         return ReplaceCall(raw["id"], raw["target_call"], raw["trigger_keyword"], edits, positional_parameters=positions)
     if kind == "rename_argument":
         edit = ArgumentEdit(kind="rename_keyword", keyword=raw["old_arg_name"], new_keyword=raw["new_arg_name"])
         return ReplaceCall(raw["id"], raw["target_call"], raw["old_arg_name"], (edit,), op=kind, positional_parameters=positions)
     if kind == "remove_argument":
-        edit = ArgumentEdit(kind="remove_keyword", keyword=raw["arg_name"])
+        edit = ArgumentEdit(kind="remove_keyword", keyword=raw["arg_name"], literal_containers=literal_containers)
         return ReplaceCall(raw["id"], raw["target_call"], raw["arg_name"], (edit,), op=kind)
     if kind == "add_argument":
         edit = ArgumentEdit(kind="add_keyword", keyword=raw["arg_name"], value=_typed_value(raw["value"]))
@@ -433,7 +437,7 @@ def parse_rule(data) -> RuleBundle:
         import_module=applies.get("import_module"),
         old_version_range=applies["old_version_range"],
         new_version_range=applies["new_version_range"],
-        operations=tuple(_operation(o) for o in data["operations"]),
+        operations=tuple(_operation(o, data["schema_version"] == SCHEMA_VERSION_4) for o in data["operations"]),
         sha256=rule_sha256(data),
     )
 
