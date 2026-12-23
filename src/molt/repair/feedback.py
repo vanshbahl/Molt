@@ -170,6 +170,8 @@ def _repository(trim: _Trimmer, path: str, repo: dict) -> dict:
 
 def _fixture(trim: _Trimmer, path: str, fixture: dict) -> dict:
     out = {"fixture_id": fixture["fixture_id"], "required": fixture["required"], "error": fixture["error"]}
+    if fixture.get("unflagged_lines"):
+        out["lines_that_need_a_person_but_were_not_flagged"] = fixture["unflagged_lines"]
     for key in ("source", "expected", "actual"):
         value = fixture[key]
         out[key] = None if value is None else trim.text(f"{path}.{key}", value)

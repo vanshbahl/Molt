@@ -1,0 +1,72 @@
+{
+  "schema": "molt.repair_dry_run.v1",
+  "note": "No model was asked. Proposal 1 is the bounded manual rule, proposal 2 the wide manual rule. It tests the loop and shows the highest score the known rules can reach under protocol section 5; it is not a repair result.",
+  "run_id": "20261223T113808Z-253d4d",
+  "response_sources": [
+    "replay:test_recording"
+  ],
+  "candidates": [
+    {
+      "proposal_index": 1,
+      "rule_sha256": "6a768ae66cee4bbbba6ae2c766606f65c71905b6c02aa45aa4aec5b18d4fd58e",
+      "eligible": true,
+      "repositories": [
+        {
+          "repo_id": "drf-jwt",
+          "tests": "test_failure",
+          "abstained": 3,
+          "verified_success": false
+        },
+        {
+          "repo_id": "graphql-jwt",
+          "tests": "test_failure",
+          "abstained": 0,
+          "verified_success": false
+        },
+        {
+          "repo_id": "pyapns2",
+          "tests": "test_failure",
+          "abstained": 0,
+          "verified_success": false
+        },
+        {
+          "repo_id": "social-core",
+          "tests": "test_failure",
+          "abstained": 2,
+          "verified_success": false
+        }
+      ]
+    },
+    {
+      "proposal_index": 2,
+      "rule_sha256": "0b8b3a8cb72bc639709b0b905c4355eb046d747aa229032c7031a16e6c39f705",
+      "eligible": true,
+      "repositories": [
+        {
+          "repo_id": "drf-jwt",
+          "tests": "success",
+          "abstained": 1,
+          "verified_success": false
+        },
+        {
+          "repo_id": "graphql-jwt",
+          "tests": "test_failure",
+          "abstained": 0,
+          "verified_success": false
+        },
+        {
+          "repo_id": "pyapns2",
+          "tests": "success",
+          "abstained": 0,
+          "verified_success": true
+        },
+        {
+          "repo_id": "social-core",
+          "tests": "success",
+          "abstained": 1,
+          "verified_success": false
+        }
+      ]
+    }
+  ]
+}

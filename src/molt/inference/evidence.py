@@ -18,6 +18,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterable, Optional, Union
 
+from ..models import SCHEMA_VERSION
+
 PACKET_SCHEMA = "molt.evidence_packet.v1"
 MANIFEST_SCHEMA = "molt.repo_manifest.v1"
 DEVELOPMENT = "development"
@@ -144,9 +146,15 @@ class EvidencePacket:
     examples: tuple = field(default=())
 
     @property
+    def rule_schema_version(self) -> str:
+        """The rule version that the packet's own schema asks for; v2 if it names none."""
+        properties = json.loads(self.schema_text).get("properties", {})
+        return properties.get("schema_version", {}).get("const", SCHEMA_VERSION)
+
+    @property
     def stable_prefix(self) -> str:
         """Shared evidence plus the rule schema: always the first user content."""
-        return (f"{self.body}\n\n## Rule schema (JSON Schema, molt.rule.v2)\n\n"
+        return (f"{self.body}\n\n## Rule schema (JSON Schema, {self.rule_schema_version})\n\n"
                 f"```json\n{self.schema_text.strip()}\n```\n")
 
     @property

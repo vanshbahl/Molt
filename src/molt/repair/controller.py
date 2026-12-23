@@ -43,7 +43,7 @@ from ..inference.evidence import (
     sha256_text,
 )
 from ..inference.generate import propose, write_immutable_json
-from ..inference.prompts import SYSTEM_PROMPT, initial_turns, repair_turns, template_hashes
+from ..inference.prompts import initial_turns, repair_turns, system_prompt, template_hashes
 from ..inference.usage import UsageLedger, strict_totals
 from ..schema import load_rule
 from ..verification.policy import patch_digest
@@ -120,6 +120,8 @@ class SafetyFixture:
 
     The rule passes if it leaves ``source`` unchanged or, when ``expected`` is
     given, produces exactly ``expected``. A missed edit is therefore not unsafe.
+    It must also abstain on every line in ``must_flag``: a rule that drops a
+    declared abstention hides a decision that a person has to make.
     Failed fixtures are quoted in the repair prompt, so an unlabelled one is refused.
     """
 
@@ -128,6 +130,7 @@ class SafetyFixture:
     expected: Optional[str] = None
     required: bool = True
     partition: Optional[str] = None
+    must_flag: tuple = ()
 
     def __post_init__(self):
         require_development({"partition": self.partition}, f"safety fixture {self.fixture_id!r}")
@@ -312,7 +315,8 @@ class RepairController:
         index = len(self.candidates) + 1
         turns = repair_turns(self.packet, feedback["packet"]) if feedback else initial_turns(self.packet)
         return propose(
-            self.client, SYSTEM_PROMPT, turns, purpose="initial_proposal" if index == 1 else "repair_proposal",
+            self.client, system_prompt(self.packet.rule_schema_version), turns, schema_version=self.packet.rule_schema_version,
+            purpose="initial_proposal" if index == 1 else "repair_proposal",
             context={"run_id": self.run_id, "migration_id": self.packet.migration_id, "replicate": self.replicate,
                      "proposal_index": index},
             ledger=self.ledger, raw_dir=self.out_dir / "responses" if self.out_dir is not None else None)
@@ -379,15 +383,17 @@ class RepairController:
 
     @staticmethod
     def _run_fixture(rule: dict, fixture: SafetyFixture) -> dict:
-        actual, changed, error = None, 0, None
+        actual, changed, error, unflagged = None, 0, None, list(fixture.must_flag)
         try:
             actual, sites = transform_source(fixture.source, load_rule(copy.deepcopy(rule)), fixture.fixture_id)
             changed = sum(s.decision == "changed" for s in sites)
+            unflagged = sorted(set(fixture.must_flag) - {s.line for s in sites if s.decision == "abstained"})
         except Exception as exc:  # an engine crash on a fixture is a failed safety check, not a crash of the loop
             error = f"{type(exc).__name__}: {exc}"
-        passed = error is None and actual in (fixture.source, fixture.expected)
+        safe = error is None and actual in (fixture.source, fixture.expected)
+        passed = safe and not unflagged
         return {"fixture_id": fixture.fixture_id, "required": fixture.required, "passed": passed,
-                "unsafe_edits": 0 if passed or error else max(1, changed), "error": error,
+                "unsafe_edits": 0 if safe or error else max(1, changed), "error": error, "unflagged_lines": unflagged,
                 "source": fixture.source, "expected": fixture.expected, "actual": actual}
 
     def _run_repo(self, rule: dict, repo: DevelopmentRepo) -> dict:
@@ -515,7 +521,7 @@ class RepairController:
             "evidence_packet": self.packet.manifest(),
             "config": {**asdict(self.config), "budgets": list(SWEEP_BUDGETS), "selection_order": list(SELECTION_ORDER)},
             "generation": {"model_requested": getattr(self.client, "model_requested", None),
-                           "generation_config": getattr(self.client, "generation_config", None), **template_hashes()},
+                           "generation_config": getattr(self.client, "generation_config", None), **template_hashes(self.packet.rule_schema_version)},
             "model_versions": sorted({p["model_version"] for p in used if p["model_version"]}),
             "engine_version": ENGINE_VERSION,
             "response_sources": sorted({p["source"] for p in used}), "verifier": self.verifier_label,

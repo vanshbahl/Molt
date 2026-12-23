@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from ..models import SCHEMA_VERSION
+from ..models import SCHEMA_VERSION, SCHEMA_VERSION_3
 from ..schema import Issue, parse_rule, rule_sha256, semantic_errors, structural_errors
 from .client import LIVE, MAX_JSON_DEPTH, NoRequestMade, nested_deeper_than
 from .evidence import sha256_text
@@ -38,6 +38,7 @@ SEMANTIC_INVALID = "semantic_invalid"
 TRANSPORT_FAILURE = "transport_failure"
 OUTCOMES = (VALID, MALFORMED_JSON, TRUNCATED, REFUSED, SCHEMA_INVALID, SEMANTIC_INVALID, TRANSPORT_FAILURE)
 
+V3_OPS = {"move_flag_into_dict", "remove_result_method"}
 KNOWN_OPS = {"rename_symbol", "change_import", "rename_argument", "add_argument", "remove_argument",
              "replace_call", "abstain"}
 _FENCED = re.compile(r"\A```[A-Za-z0-9_-]*[ \t]*\r?\n(.*?)\r?\n?```\Z", re.DOTALL)
@@ -126,24 +127,24 @@ def parse_json_strict(text: str) -> tuple:
     return data, bool(fenced)
 
 
-def _structural_codes(data) -> list:
+def _structural_codes(data, schema_version: str) -> list:
     """Name the failure kinds the roadmap asks to track separately."""
     if not isinstance(data, dict):
         return ["not_an_object"]
     codes = []
-    if data.get("schema_version") != SCHEMA_VERSION:
+    if data.get("schema_version") != schema_version:
         codes.append("unsupported_schema_version")
     ops = data.get("operations")
     for op in ops if isinstance(ops, list) else []:
         name = op.get("op") if isinstance(op, dict) else None
-        if not isinstance(name, str) or name not in KNOWN_OPS:
+        if not isinstance(name, str) or name not in KNOWN_OPS | (V3_OPS if schema_version == SCHEMA_VERSION_3 else set()):
             codes.append("unknown_operation")
             break
     return codes or ["schema_violation"]
 
 
-def classify_response(response: dict) -> Classification:
-    """Classify one client result. Order matters: a blocked or cut-off response is never parsed."""
+def classify_response(response: dict, schema_version: str = SCHEMA_VERSION) -> Classification:
+    """Classify one client result against the rule version that was asked for. Order matters: a blocked or cut-off response is never parsed."""
     if response.get("error"):
         code = "permanent_error" if response.get("permanent_error") else "transient_error"
         return Classification(TRANSPORT_FAILURE, issues=(str(response["error"]),), codes=(code,))
@@ -163,11 +164,11 @@ def classify_response(response: dict) -> Classification:
     except ValueError as exc:
         return Classification(MALFORMED_JSON, issues=(f"invalid JSON: {exc}",), codes=("invalid_json",))
 
-    issues = structural_errors(data, SCHEMA_VERSION) if isinstance(data, dict) else [Issue("$", "rule must be a JSON object")]
+    issues = structural_errors(data, schema_version) if isinstance(data, dict) else [Issue("$", "rule must be a JSON object")]
     digest = rule_sha256(data) if isinstance(data, dict) else None
     if issues:
         return Classification(SCHEMA_INVALID, data if isinstance(data, dict) else None, digest,
-                              tuple(map(str, issues)), tuple(_structural_codes(data)), fenced)
+                              tuple(map(str, issues)), tuple(_structural_codes(data, schema_version)), fenced)
     issues = semantic_errors(data)
     if issues:
         return Classification(SEMANTIC_INVALID, data, digest, tuple(map(str, issues)), ("semantic_violation",), fenced)
@@ -201,7 +202,8 @@ def _check_retention(ledger: UsageLedger, raw_dir: Path) -> None:
 
 
 def propose(client, system: str, turns: list, *, purpose: str, context: Optional[dict] = None,
-            ledger: Optional[UsageLedger] = None, raw_dir: Union[str, Path, None] = None) -> Proposal:
+            ledger: Optional[UsageLedger] = None, raw_dir: Union[str, Path, None] = None,
+            schema_version: str = SCHEMA_VERSION) -> Proposal:
     """Make one model request and return its classified, retained result.
 
     The raw response is written before it is parsed. A live client needs both a
@@ -228,7 +230,7 @@ def propose(client, system: str, turns: list, *, purpose: str, context: Optional
             raw_path = write_immutable_json(Path(raw_dir) / f"response_{proposal_id}.json", {
                 "schema": RAW_SCHEMA, "proposal_id": proposal_id, "purpose": purpose, "context": context,
                 "prompt": prompt, "system": system, "turns": turns, "response": response})
-        result = classify_response(response)
+        result = classify_response(response, schema_version)
         outcome = result.outcome
     finally:
         if ledger is not None:

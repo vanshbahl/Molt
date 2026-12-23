@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+from ..models import SCHEMA_VERSION, SCHEMA_VERSION_3
 from .evidence import EvidencePacket, sha256_text
 
 PROMPT_VERSION = "0.1.0"
@@ -41,6 +42,18 @@ the same schema and keeps the same envelope fields (including bundle_id and bund
 """
 
 
+_V3_OPERATIONS = "replace_call, move_flag_into_dict, remove_result_method, and abstain."
+
+
+def system_prompt(rule_schema_version: str = SCHEMA_VERSION) -> str:
+    """The pilot's prompt for v2; for v3 the same text with v3's two extra operations."""
+    if rule_schema_version == SCHEMA_VERSION:
+        return SYSTEM_PROMPT
+    if rule_schema_version != SCHEMA_VERSION_3:
+        raise ValueError(f"no system prompt for {rule_schema_version!r}")
+    return SYSTEM_PROMPT.replace("replace_call, and abstain.", _V3_OPERATIONS)
+
+
 def initial_turns(packet: EvidencePacket) -> list:
     return [{"role": "user", "text": packet.user_content}]
 
@@ -51,9 +64,9 @@ def repair_turns(packet: EvidencePacket, feedback: dict) -> list:
     return [*initial_turns(packet), {"role": "user", "text": text}]
 
 
-def template_hashes() -> dict:
+def template_hashes(rule_schema_version: str = SCHEMA_VERSION) -> dict:
     """Identity of the fixed prompt text, so runs with different wording are not compared."""
-    return {"prompt_version": PROMPT_VERSION, "system_prompt_sha256": sha256_text(SYSTEM_PROMPT),
+    return {"prompt_version": PROMPT_VERSION, "system_prompt_sha256": sha256_text(system_prompt(rule_schema_version)),
             "repair_instructions_sha256": sha256_text(REPAIR_INSTRUCTIONS)}
 
 

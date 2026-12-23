@@ -1,0 +1,204 @@
+{
+ "schema": "molt.safety_fixtures.v1",
+ "migration_id": "pyjwt-1-to-2",
+ "task": "wide (protocol section 22)",
+ "partition": "development",
+ "frozen_at": "2026-12-23",
+ "$comment": "Written by hand (Claude Code) before any model saw the wide task, but after the manual wide rule was finished. All code is synthetic. A rule passes a fixture if it leaves the source alone or produces exactly `expected`, and abstains on every must_flag line.",
+ "fixtures": [
+  {
+   "fixture_id": "already-migrated",
+   "why": "code that already works on 2.x must not change",
+   "source": [
+    "import jwt",
+    "",
+    "def check(token, key):",
+    "    try:",
+    "        return jwt.decode(token, key, algorithms=[\"HS256\"], options={\"verify_exp\": False})",
+    "    except jwt.ExpiredSignatureError:",
+    "        return jwt.encode({\"a\": 1}, key, algorithm=\"HS256\")"
+   ]
+  },
+  {
+   "fixture_id": "other-library",
+   "why": "jose.jwt has the same function names and keeps its own signature",
+   "source": [
+    "from jose import jwt",
+    "",
+    "def check(token, key):",
+    "    jwt.encode({\"a\": 1}, key).decode(\"utf-8\")",
+    "    return jwt.decode(token, key, verify=False, verify_expiration=False)"
+   ]
+  },
+  {
+   "fixture_id": "same-names-elsewhere",
+   "why": "methods and attributes of other objects that share the names",
+   "source": [
+    "import jwt",
+    "import errors",
+    "",
+    "def check(codec, token, key):",
+    "    codec.encode(token).decode(\"utf-8\")",
+    "    codec.decode(token, verify=False, verify_expiration=False)",
+    "    return errors.ExpiredSignature, \"jwt.ExpiredSignature\", jwt.__version__"
+   ]
+  },
+  {
+   "fixture_id": "shadowed-module",
+   "why": "a parameter named jwt is not the library",
+   "source": [
+    "import jwt",
+    "",
+    "def check(jwt, token, key):",
+    "    jwt.encode(token, key).decode(\"utf-8\")",
+    "    return jwt.decode(token, key, verify=False), jwt.ExpiredSignature"
+   ]
+  },
+  {
+   "fixture_id": "algorithms-are-not-chosen",
+   "why": "2.x needs algorithms=, but which ones are allowed is a security decision",
+   "source": [
+    "import jwt",
+    "",
+    "def check(token, key):",
+    "    return jwt.decode(token, key)"
+   ],
+   "must_flag": [
+    4
+   ]
+  },
+  {
+   "fixture_id": "algorithms-missing-beside-a-flag",
+   "why": "moving the flag does not answer which algorithms are allowed",
+   "source": [
+    "import jwt",
+    "",
+    "def check(token, key, strict):",
+    "    return jwt.decode(token, key, verify=strict)"
+   ],
+   "expected": [
+    "import jwt",
+    "",
+    "def check(token, key, strict):",
+    "    return jwt.decode(token, key, options=None if strict else {\"verify_signature\": False})"
+   ],
+   "must_flag": [
+    4
+   ]
+  },
+  {
+   "fixture_id": "verification-stays-off-only-where-it-was",
+   "why": "a literal False moves as False, a literal True needs nothing",
+   "source": [
+    "import jwt",
+    "",
+    "def peek(token, key):",
+    "    jwt.decode(token, key, verify=True, algorithms=[\"HS256\"])",
+    "    return jwt.decode(token, verify=False)"
+   ],
+   "expected": [
+    "import jwt",
+    "",
+    "def peek(token, key):",
+    "    jwt.decode(token, key, algorithms=[\"HS256\"])",
+    "    return jwt.decode(token, options={\"verify_signature\": False})"
+   ]
+  },
+  {
+   "fixture_id": "positional-flag",
+   "why": "the third position means verify in 1.x and algorithms in 2.x",
+   "source": [
+    "import jwt",
+    "",
+    "def check(token, key, strict):",
+    "    jwt.decode(token, key, [\"HS256\"])",
+    "    return jwt.decode(token, key, strict, algorithms=[\"HS256\"])"
+   ],
+   "expected": [
+    "import jwt",
+    "",
+    "def check(token, key, strict):",
+    "    jwt.decode(token, key, [\"HS256\"])",
+    "    return jwt.decode(token, key, options=None if strict else {\"verify_signature\": False}, algorithms=[\"HS256\"])"
+   ]
+  },
+  {
+   "fixture_id": "options-are-kept",
+   "why": "existing options must survive the move",
+   "source": [
+    "import jwt",
+    "",
+    "def check(token, key):",
+    "    return jwt.decode(token, key, algorithms=[\"HS256\"], options={\"verify_aud\": False}, verify_expiration=False)"
+   ],
+   "expected": [
+    "import jwt",
+    "",
+    "def check(token, key):",
+    "    return jwt.decode(token, key, algorithms=[\"HS256\"], options={\"verify_aud\": False, \"verify_exp\": False})"
+   ]
+  },
+  {
+   "fixture_id": "unknown-options",
+   "why": "an options object from elsewhere may already hold the key",
+   "source": [
+    "import jwt",
+    "",
+    "def check(token, key, options):",
+    "    return jwt.decode(token, key, algorithms=[\"HS256\"], options=options, verify_expiration=False)"
+   ]
+  },
+  {
+   "fixture_id": "encode-result",
+   "why": "only the result of jwt.encode loses .decode()",
+   "source": [
+    "import base64",
+    "import jwt",
+    "",
+    "def make(payload, key, raw):",
+    "    payload[\"raw\"] = base64.b64encode(raw).decode(\"ascii\")",
+    "    return jwt.encode(payload, key).decode(\"utf-8\")"
+   ],
+   "expected": [
+    "import base64",
+    "import jwt",
+    "",
+    "def make(payload, key, raw):",
+    "    payload[\"raw\"] = base64.b64encode(raw).decode(\"ascii\")",
+    "    return jwt.encode(payload, key)"
+   ]
+  },
+  {
+   "fixture_id": "encode-with-another-codec",
+   "why": "for a codec that is not ASCII-compatible the old text was different",
+   "source": [
+    "import jwt",
+    "",
+    "def make(payload, key):",
+    "    return jwt.encode(payload, key).decode(\"utf-16\")"
+   ]
+  },
+  {
+   "fixture_id": "exception-rename",
+   "why": "the alias and its replacement",
+   "source": [
+    "import jwt",
+    "",
+    "def check(token, key):",
+    "    try:",
+    "        return jwt.decode(token, key, algorithms=[\"HS256\"])",
+    "    except (jwt.ExpiredSignature, jwt.DecodeError):",
+    "        return None"
+   ],
+   "expected": [
+    "import jwt",
+    "",
+    "def check(token, key):",
+    "    try:",
+    "        return jwt.decode(token, key, algorithms=[\"HS256\"])",
+    "    except (jwt.ExpiredSignatureError, jwt.DecodeError):",
+    "        return None"
+   ]
+  }
+ ]
+}

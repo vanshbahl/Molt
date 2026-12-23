@@ -12,7 +12,7 @@
 | `ClaudeCodeClient` | **Two real calls**: the measured pilot, run `20261223T095855Z-6e15f1`, both valid (protocol §12). Warnings, refusals, errors and cut-off answers use a scripted CLI. |
 | Malformed, refused, truncated, invalid and usage-free responses | **Synthetic test recordings only.** No real response of these kinds has been observed. |
 | Prompts with repair feedback | **Never sent to a model.** Every multi-proposal trajectory in the tests uses scripted responses. |
-| Repair controller | Scripted responses, synthetic repositories and a fake verifier; one single-proposal trajectory replays the real response with a host verifier whose old-version baseline is scripted. It has not been run against the container harness. |
+| Repair controller | Scripted responses, synthetic repositories and a fake verifier; one single-proposal trajectory replays the real response with a host verifier whose old-version baseline is scripted. One [dry run](../experiments/repair/dry_run.json) replayed two hand-written rules through the container harness. |
 | Budget sweep | Synthetic trajectories only. **No repair budget has been selected.** The V1 cap of 3 is still the provisional default in `experiments/ceilings.json`. |
 
 What this supports: Claude Opus 5.6 can write a valid bundle for the bounded PyJWT task, which migrates a synthetic fixture and changes the labelled sites in three real repositories statically. It does not support any claim about general success rates, repair benefit, or whether those repositories work afterwards. Live calls stay blocked until an operator asserts that they cost nothing (protocol §12).
@@ -85,6 +85,8 @@ START ► PROPOSE ► VALIDATE ► APPLY_AND_VERIFY ► DECIDE ► FEEDBACK ► 
 - **Stops.** The budget, or a rule hash already seen in this trajectory. The hash covers the whole bundle, so a changed `description` counts as a new rule. `stop_when_unbeatable` is an extra stop that is off by default because the protocol does not register it.
 - **Infrastructure.** Verification infrastructure errors get at most two identical retries. If they persist, or the model request fails, the run stops and unfinished budgets are marked incomplete, not scored as failures.
 - **Verified success.** The verification status is `success` **and** the engine abstained nowhere and left no file unanalysed that could hide a site (`blocks_pass` in its `file_issues`; a missing flag counts as true), because anything it skipped still needs a human ([ENGINE.md](ENGINE.md)). The bare verification outcome is recorded next to it.
+- **Safety fixtures.** A rule passes a fixture if it leaves the source alone or produces exactly the expected result, and abstains on every `must_flag` line. Without the last condition, a rule could score better by hiding a site that needs a person. The PyJWT set is [frozen](../experiments/repair/pyjwt_safety_fixtures.json).
+- **Rule version.** The packet's schema decides whether v2 or v3 is asked for, and an answer in the other version is invalid. The v2 prompt is unchanged.
 - **Selection.** Eligible candidates are valid, cause no policy violation and pass every required safety fixture. They are ranked by verified successes, then fewer unsafe fixture edits, fewer abstained sites, and earliest proposal. With no eligible candidate the result is `failed_rule`.
 - **Arm C.** The first proposal is saved exactly as received, whatever happens later.
 
