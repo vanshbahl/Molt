@@ -13,6 +13,8 @@ import re
 import unittest
 from pathlib import Path
 
+from molt.repair.sweep import run_sweep
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXPERIMENTS = REPO_ROOT / "experiments"
 CONSOLE = REPO_ROOT / "console"
@@ -167,7 +169,17 @@ class TestCeilingsConsistency(unittest.TestCase):
         self.assertEqual(self.ceilings["spend_ceilings"]["pyjwt_pilot_hard_spend_ceiling_usd"], 0.0)
         self.assertEqual(self.ceilings["spend_ceilings"]["all_project_model_usage_hard_ceiling_usd"], 0.0)
 
-    def test_repair_cap_is_provisional_not_claimed_empirical(self):
+    def test_the_selected_repair_cap_is_the_one_the_sweep_gives(self):
+        sweep = load_json("experiments/measured_runs/m5_sweep_20261223/sweep.json")
+        trajectories = [json.loads(f.read_text(encoding="utf-8"))
+                        for f in (EXPERIMENTS / "measured_runs/m5_sweep_20261223").glob("trajectory_*/trajectory.json")]
+        again = run_sweep(trajectories)
+        self.assertTrue(again["responses_live"])
+        self.assertEqual({k: sweep[k] for k in again}, again)
+        self.assertEqual([b["verified_successes"] for b in again["budgets"]], [6, 6, 6, 6])
+        self.assertEqual(self.ceilings["attempt_ceilings"]["v1_repair_cap_selected_at_m5"], again["selected_budget"])
+
+    def test_the_default_repair_cap_is_not_claimed_empirical(self):
         ac = self.ceilings["attempt_ceilings"]
         self.assertNotIn("v1_repair_cap_final_selection", ac)
         self.assertEqual(ac["v1_repair_cap_provisional_default"], 3)
@@ -256,8 +268,8 @@ class TestProtocolDocConsistency(unittest.TestCase):
         self.text = (EXPERIMENTS / "protocol.md").read_text(encoding="utf-8")
 
     def test_protocol_version_bumped_and_dated(self):
-        self.assertIn("Version 0.15.0 — dated 2026-12-23", self.text)
-        self.assertIn("**0.15.0 (2026-12-23):**", self.text)
+        self.assertIn("Version 0.16.0 — dated 2026-12-23", self.text)
+        self.assertIn("**0.16.0 (2026-12-23):**", self.text)
 
     def test_protocol_names_the_chosen_model(self):
         self.assertIn(load_json("experiments/claude_config.json")["model_id"], self.text)

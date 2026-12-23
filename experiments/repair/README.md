@@ -1,6 +1,10 @@
-# M5 repair sweep: approved, not run yet
+# M5 repair sweep: run once, cap of 1 selected
 
-**No repair prompt has been sent to a model.** The operator approved the evidence packet on 2026-12-23.
+**Result (2026-12-23): repair changed nothing, and the registered rule selects 1 proposal.** Both first proposals of `claude-opus-5-6` already produced the same patches as our manual rule in all four repositories: three count as successes, and `graphql-jwt` fails 9 tests that the rule language cannot fix. Asked for a repair, the model returned the same rule both times.
+
+This does not show that repair is useless, only that this task leaves nothing to repair. It is no success rate either: the packet names the site classes that matter and was written after the failures were seen. Details and limits: [protocol §23](../protocol.md). Data: [sweep.json](../measured_runs/m5_sweep_20261223/sweep.json).
+
+The operator approved the evidence packet before the run ([approval](sweep_approval.json)). The parts:
 
 | Part | File | Status |
 | --- | --- | --- |
@@ -28,7 +32,7 @@ Now a flag is excused if the site is labelled `human_decision` in [site_labels_w
 - The labels have one reviewer, who also wrote the rule.
 - `pyapns2` was picked because the manual rule was expected to work on it, so it makes the sweep easier than a random repository would.
 
-## To run the sweep
+## How the sweep was run
 
 1. Review [evidence_packet_wide.md](evidence_packet_wide.md). It is registered in protocol §22.
 2. Create `sweep_approval.json` with `approved_by`, `protocol_sha256`, `packet_sha256`, `fixtures_sha256` and `labels_sha256`.

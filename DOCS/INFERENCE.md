@@ -14,7 +14,7 @@
 | Malformed, refused, truncated, invalid and usage-free responses | **Synthetic test recordings only.** No real response of these kinds has been observed. |
 | Prompts with repair feedback | **Never sent to a model.** Every multi-proposal trajectory in the tests uses scripted responses. |
 | Repair controller | Scripted responses, synthetic repositories and a fake verifier; one single-proposal trajectory replays the real response with a host verifier whose old-version baseline is scripted. One [dry run](../experiments/repair/dry_run.json) replayed two hand-written rules through the container harness. |
-| Budget sweep | Synthetic trajectories only. **No repair budget has been selected.** The V1 cap of 3 is still the provisional default in `experiments/ceilings.json`. |
+| Budget sweep | **One live sweep** (protocol §23): 4 calls, and a cap of 1 selected. Stops, resumes and other outcomes are tested with synthetic trajectories only. |
 
 What this supports: Claude Opus 5.6 can write a valid bundle for the bounded PyJWT task, which migrates a synthetic fixture and changes the labelled sites in three real repositories statically. It does not support any claim about general success rates, repair benefit, or whether those repositories work afterwards. Live calls stay blocked until an operator asserts that they cost nothing (protocol §12).
 

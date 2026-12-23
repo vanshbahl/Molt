@@ -1,6 +1,6 @@
 # Molt experiment protocol
 
-**Version 0.15.0 — dated 2026-12-23.** 0.15.0 registers the evidence packet for the wide task and the M5 repair sweep (§22), approved by the operator before any model saw it; it changes no rule, threshold, model or budget. It also lets an interrupted sweep go on without repeating a call (§13) and shortens logs before rules in repair feedback. 0.14.0 records that the Claude client can now hold the conversation arms A and B need, and one more isolation setting (§§9–10); it changes no rule, threshold, prompt, model or budget. 0.13.0 changes what counts as a success in the M5 repair sweep (§5, rule 5), after seeing which sites the manual rule flags but before any repair prompt was sent. 0.12.0 adds a fourth development repository to the wide task (§22); it changes no rule or threshold. 0.11.0 adds a second, wider PyJWT task and rule schema v3 (§22), chosen after seeing test results; the bounded task, its schema and its results are unchanged. 0.10.0 records the first container runs (§21); it changes no rule or threshold. 0.9.0 records the measured Claude pilot (§12) and closes M0 (§19); it changes no rule. 0.8.0 changes the pinned model and provider to Claude Opus 5.6 (§10) before any of its output was observed. 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
+**Version 0.16.0 — dated 2026-12-23.** 0.16.0 records the live M5 repair sweep and the cap that §5 selects from it, 1 proposal (§23); it changes no rule or threshold. 0.15.0 registers the evidence packet for the wide task and the M5 repair sweep (§22), approved by the operator before any model saw it; it changes no rule, threshold, model or budget. It also lets an interrupted sweep go on without repeating a call (§13) and shortens logs before rules in repair feedback. 0.14.0 records that the Claude client can now hold the conversation arms A and B need, and one more isolation setting (§§9–10); it changes no rule, threshold, prompt, model or budget. 0.13.0 changes what counts as a success in the M5 repair sweep (§5, rule 5), after seeing which sites the manual rule flags but before any repair prompt was sent. 0.12.0 adds a fourth development repository to the wide task (§22); it changes no rule or threshold. 0.11.0 adds a second, wider PyJWT task and rule schema v3 (§22), chosen after seeing test results; the bounded task, its schema and its results are unchanged. 0.10.0 records the first container runs (§21); it changes no rule or threshold. 0.9.0 records the measured Claude pilot (§12) and closes M0 (§19); it changes no rule. 0.8.0 changes the pinned model and provider to Claude Opus 5.6 (§10) before any of its output was observed. 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
 
 - replaces the non-executable v1 rule schema with `molt.rule.v2`;
 - relabels the V1 repair cap as a **provisional policy default**, not an empirically selected value;
@@ -119,7 +119,7 @@ That projection was computed for the Gemini request. The Claude request has the 
 | Component | Status |
 | --- | --- |
 | Arm C initial proposals (PyJWT, 2 replicates) | **Measured** (§12): 6,839–6,841 input and 841–884 output tokens per proposal, about 7 s each. The projection was 2,144–3,924 input tokens, so it was too low by a factor of about 2 |
-| Repair sweep (M5) | Not run in M0 |
+| Repair sweep (M5) | **Measured** (§23): 4 calls, 44,748 input, 6,016 output and 2,088 thinking tokens |
 | Direct arms A/B | Not estimated (needs admitted repositories). The pilot does not measure them |
 | Verification compute | Local; measured per engine run (`verification.duration_s`) |
 | Curation / audit person-hours | Ceilings in §15/§16 (PROVISIONAL); not yet measured |
@@ -130,7 +130,7 @@ That projection was computed for the Gemini request. The Claude request has the 
 
 - Model/provider for Arms A/B and for the SQLAlchemy/Pydantic pilots (same $0 constraint applies). Since 0.14.0 the Claude client can hold the A/B conversation ([how, and an offline usage estimate](direct/README.md)), but no model has been called for A or B. Registering the model, the budgets and a call ceiling above 10 (§13) each needs an amendment. Whether the loop fits a Claude Pro plan is still open: the pilot was too small to show it.
 - Replicate counts beyond the PyJWT pilot's 2.
-- The numeric V1 repair cap (§5; M5).
+- Whether to keep a repair arm at all, now that the selected cap is 1 (§23).
 - DSL capability questions from 0.1.0:
   - (a) list-to-positional unwrap: **answered for v2: not expressible** (RULE_SPEC §6); any extension needs a schema version bump;
   - (b) string-literal targeting: **not expressible in v2**.
@@ -259,7 +259,7 @@ Full values are in [ceilings.json](ceilings.json).
 | All model usage, entire project | **$0.00** | POLICY (hard constraint) |
 | PyJWT pilot generation replicates | 2 | POLICY |
 | Repair sweep | 1, 2, 3, 5 | POLICY |
-| V1 repair cap | 3 | **PROVISIONAL** (selected at M5 by §5 rule) |
+| V1 repair cap | 1 (was 3, provisional) | Selected at M5 by the §5 rule (§23); frozen at M7/M8 |
 | Transport retries | 2 (429/5xx/transport only); 60 s timeout for Gemini | POLICY |
 | Claude calls per run | 10 (the pilot uses 2), 300 s timeout | POLICY |
 | Claude plan usage | stop at the first limit warning; resume after the reset; never buy usage | POLICY |
@@ -499,6 +499,27 @@ The three development repositories' own test suites were run in the harness on o
 
 ---
 
+## 23. M5 repair sweep — **RUN 2026-12-23, recorded at 0.16.0**
+
+One live sweep under 0.15.0, with `claude-opus-5-6` at low effort, 2 replicates and the four development repositories. It ran once, without interruption. [Result](measured_runs/m5_sweep_20261223/sweep.json), with both trajectories and all replies beside it.
+
+| Budget | S(b), of 8 | Requests | Required fixtures |
+| --- | --- | --- | --- |
+| 1 | 6 | 2 | pass |
+| 2 | 6 | 4 | pass |
+| 3 | 6 | 4 | pass |
+| 5 | 6 | 4 | pass |
+
+- **Selected cap: 1 proposal, meaning no repair** (§5, rule 2). The tolerance played no part: all budgets score the same.
+- **Both first proposals already reached the best score we know.** They are valid, pass all safety fixtures, and produce the same patches as the manual wide rule in all four repositories. `drf-jwt`, `social-core` and `pyapns2` count as successes; the 9 failing `graphql-jwt` tests cannot be fixed in the rule language (§22).
+- **Repair was tried once per replicate and changed nothing.** The model returned the same rule, as the prompt allows when the evidence calls for no change. A repeated rule ends a trajectory, so budgets 3 and 5 are settled by that rule, not by further calls. 4 of the 10 allowed calls were made.
+- **This does not show that repair is useless.** There was nothing left that a repair could fix. It says that this task cannot tell repair budgets apart.
+- **It is not a success rate either.** The packet names the site classes that matter and was written after the failures were seen. The flags on two sites are excused by a rule chosen after seeing data (§5, rule 5). `pyapns2` was selected for success. The model may know this migration from training.
+- **Consequence.** With a cap of 1, arm D is the same as arm C, and RQ3 (repair transfer) cannot be studied on PyJWT. Whether another migration needs its own sweep, or RQ3 is dropped, is an open decision that must be made before the freeze.
+- **Cost.** 44,748 input, 6,016 output and 2,088 thinking tokens. The operator asserts $0 charged; the CLI's list-price equivalent is $0.46. It reported no use of usage credits, and the 5-hour window moved from 14% to 15%.
+
+---
+
 ## Amendment log
 
 - **0.1.0 (2026-09-05):** Initial registration: candidate research, three feasibility probes, pilot selection and bounded scoping, tie-break/expansion ordering, unresolved-items list.
@@ -530,3 +551,4 @@ The three development repositories' own test suites were run in the harness on o
 - **0.13.0 (2026-12-23):** Changed verified success for the M5 sweep: a declared abstention on a site labelled `human_decision` no longer voids it or counts in the abstention tie-break (§5, rule 5). Operator decision, made after seeing which sites the manual rule flags. No repair prompt had been sent and no model had been asked for a wide rule. The selection threshold, budgets, prompts, model and labels are unchanged. The [wide evidence packet](repair/evidence_packet_wide.md) is still a draft and is not registered by this amendment.
 - **0.14.0 (2026-12-23):** Recorded that the Claude client can run the conversation loop of arms A and B, tested without a model, and that prompt text can no longer make the CLI load files or add instructions (§§9, 10). The client now counts refused, overlong and empty answers as used proposals, as §5 required all along; it had read them as transport failures. It also stops if the CLI reports that usage credits are in use, and then records the cost as unknown. No rule, threshold, prompt, model, budget or call ceiling changed. The model for arms A and B is still not registered.
 - **0.15.0 (2026-12-23):** Registered the wide evidence packet v0.1.0 for the M5 repair sweep (§22). The operator approved it; no model had seen it and no repair prompt had been sent. Only its status line changed; the text sent to the model is the draft's. An interrupted sweep can now go on without repeating a call (§13). In repair feedback, logs are now shortened before rules: a rule slightly longer than the manual one could be cut to an excerpt although there was room for it. The feedback limits and the prompt wording are unchanged. No rule, threshold, model, budget or label changed. The benchmark task and the model for arms A and B are still open.
+- **0.16.0 (2026-12-23):** Recorded the live M5 repair sweep (§23). The §5 rule selects a cap of 1 proposal, replacing the provisional 3 (§13). Repair changed nothing, because both first proposals already reached the best known score. No rule, threshold, prompt, model, label or fixture changed. Whether to keep a repair arm is open.

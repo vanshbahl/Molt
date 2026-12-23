@@ -1,0 +1,146 @@
+{
+  "schema": "molt.initial_proposal.v1",
+  "run_id": "20261223T153744Z-8fb616",
+  "migration_id": "pyjwt-1-to-2",
+  "replicate": 2,
+  "arm": "C",
+  "status": "rule",
+  "outcome": "valid",
+  "rule": {
+    "schema_version": "molt.rule.v3",
+    "bundle_id": "pyjwt-1-to-2-wide",
+    "bundle_version": "0.1.0",
+    "applies_to": {
+      "library": "PyJWT",
+      "import_module": "jwt",
+      "old_version_range": ">=1.5,<2.0",
+      "new_version_range": ">=2.0,<3.0"
+    },
+    "operations": [
+      {
+        "op": "rename_symbol",
+        "id": "rename-expired-signature",
+        "qualified_old_name": "jwt.ExpiredSignature",
+        "qualified_new_name": "jwt.ExpiredSignatureError",
+        "description": "Alias removed in PyJWT 2.x."
+      },
+      {
+        "op": "rename_symbol",
+        "id": "rename-invalid-audience",
+        "qualified_old_name": "jwt.InvalidAudience",
+        "qualified_new_name": "jwt.InvalidAudienceError",
+        "description": "Alias removed in PyJWT 2.x."
+      },
+      {
+        "op": "rename_symbol",
+        "id": "rename-invalid-issuer",
+        "qualified_old_name": "jwt.InvalidIssuer",
+        "qualified_new_name": "jwt.InvalidIssuerError",
+        "description": "Alias removed in PyJWT 2.x."
+      },
+      {
+        "op": "rename_symbol",
+        "id": "rename-exceptions-expired-signature",
+        "qualified_old_name": "jwt.exceptions.ExpiredSignature",
+        "qualified_new_name": "jwt.exceptions.ExpiredSignatureError",
+        "description": "Alias removed in PyJWT 2.x."
+      },
+      {
+        "op": "rename_symbol",
+        "id": "rename-exceptions-invalid-audience",
+        "qualified_old_name": "jwt.exceptions.InvalidAudience",
+        "qualified_new_name": "jwt.exceptions.InvalidAudienceError",
+        "description": "Alias removed in PyJWT 2.x."
+      },
+      {
+        "op": "rename_symbol",
+        "id": "rename-exceptions-invalid-issuer",
+        "qualified_old_name": "jwt.exceptions.InvalidIssuer",
+        "qualified_new_name": "jwt.exceptions.InvalidIssuerError",
+        "description": "Alias removed in PyJWT 2.x."
+      },
+      {
+        "op": "replace_call",
+        "id": "move-verify-expiration-into-options",
+        "target_call": "jwt.decode",
+        "trigger_keyword": "verify_expiration",
+        "positional_parameters": [
+          "jwt",
+          "key",
+          "verify",
+          "algorithms",
+          "options"
+        ],
+        "argument_edits": [
+          {
+            "kind": "move_keyword_into_dict",
+            "keyword": "verify_expiration",
+            "dict_keyword": "options",
+            "dict_key": "verify_exp",
+            "when_dict_exists": "merge"
+          }
+        ],
+        "description": "verify_expiration has no effect in 2.x; use options verify_exp."
+      },
+      {
+        "op": "abstain",
+        "id": "abstain-decode-without-algorithms",
+        "target_call": "jwt.decode",
+        "when_keyword_absent": "algorithms",
+        "positional_parameters": [
+          "jwt",
+          "key",
+          "verify",
+          "algorithms",
+          "options"
+        ],
+        "unless_argument_false": "verify",
+        "reason": "PyJWT 2.x requires algorithms when verifying signatures. Which algorithms are allowed is a security decision for a person."
+      },
+      {
+        "op": "move_flag_into_dict",
+        "id": "move-verify-into-options",
+        "target_call": "jwt.decode",
+        "keyword": "verify",
+        "positional_parameters": [
+          "jwt",
+          "key",
+          "verify",
+          "algorithms",
+          "options"
+        ],
+        "dict_keyword": "options",
+        "dict_key": "verify_signature",
+        "description": "verify was removed in 2.x; a false value becomes options verify_signature False."
+      },
+      {
+        "op": "remove_result_method",
+        "id": "drop-encode-result-decode",
+        "target_call": "jwt.encode",
+        "method": "decode",
+        "allowed_arguments": [
+          "utf-8",
+          "UTF-8",
+          "utf8",
+          "UTF8",
+          "utf_8",
+          "ascii",
+          "ASCII",
+          "us-ascii",
+          "US-ASCII",
+          "latin-1",
+          "latin1",
+          "iso-8859-1",
+          "ISO-8859-1",
+          "cp1252",
+          "windows-1252"
+        ],
+        "description": "encode returns str in 2.x; drop decode only for ASCII-compatible codecs."
+      }
+    ]
+  },
+  "rule_sha256": "45df226c99a408eb26216198397678f4ea882c7be599feab2d60ec405f059840",
+  "response_text": "{\"schema_version\":\"molt.rule.v3\",\"bundle_id\":\"pyjwt-1-to-2-wide\",\"bundle_version\":\"0.1.0\",\"applies_to\":{\"library\":\"PyJWT\",\"import_module\":\"jwt\",\"old_version_range\":\">=1.5,<2.0\",\"new_version_range\":\">=2.0,<3.0\"},\"operations\":[{\"op\":\"rename_symbol\",\"id\":\"rename-expired-signature\",\"qualified_old_name\":\"jwt.ExpiredSignature\",\"qualified_new_name\":\"jwt.ExpiredSignatureError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-invalid-audience\",\"qualified_old_name\":\"jwt.InvalidAudience\",\"qualified_new_name\":\"jwt.InvalidAudienceError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-invalid-issuer\",\"qualified_old_name\":\"jwt.InvalidIssuer\",\"qualified_new_name\":\"jwt.InvalidIssuerError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-exceptions-expired-signature\",\"qualified_old_name\":\"jwt.exceptions.ExpiredSignature\",\"qualified_new_name\":\"jwt.exceptions.ExpiredSignatureError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-exceptions-invalid-audience\",\"qualified_old_name\":\"jwt.exceptions.InvalidAudience\",\"qualified_new_name\":\"jwt.exceptions.InvalidAudienceError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-exceptions-invalid-issuer\",\"qualified_old_name\":\"jwt.exceptions.InvalidIssuer\",\"qualified_new_name\":\"jwt.exceptions.InvalidIssuerError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"replace_call\",\"id\":\"move-verify-expiration-into-options\",\"target_call\":\"jwt.decode\",\"trigger_keyword\":\"verify_expiration\",\"positional_parameters\":[\"jwt\",\"key\",\"verify\",\"algorithms\",\"options\"],\"argument_edits\":[{\"kind\":\"move_keyword_into_dict\",\"keyword\":\"verify_expiration\",\"dict_keyword\":\"options\",\"dict_key\":\"verify_exp\",\"when_dict_exists\":\"merge\"}],\"description\":\"verify_expiration has no effect in 2.x; use options verify_exp.\"},{\"op\":\"abstain\",\"id\":\"abstain-decode-without-algorithms\",\"target_call\":\"jwt.decode\",\"when_keyword_absent\":\"algorithms\",\"positional_parameters\":[\"jwt\",\"key\",\"verify\",\"algorithms\",\"options\"],\"unless_argument_false\":\"verify\",\"reason\":\"PyJWT 2.x requires algorithms when verifying signatures. Which algorithms are allowed is a security decision for a person.\"},{\"op\":\"move_flag_into_dict\",\"id\":\"move-verify-into-options\",\"target_call\":\"jwt.decode\",\"keyword\":\"verify\",\"positional_parameters\":[\"jwt\",\"key\",\"verify\",\"algorithms\",\"options\"],\"dict_keyword\":\"options\",\"dict_key\":\"verify_signature\",\"description\":\"verify was removed in 2.x; a false value becomes options verify_signature False.\"},{\"op\":\"remove_result_method\",\"id\":\"drop-encode-result-decode\",\"target_call\":\"jwt.encode\",\"method\":\"decode\",\"allowed_arguments\":[\"utf-8\",\"UTF-8\",\"utf8\",\"UTF8\",\"utf_8\",\"ascii\",\"ASCII\",\"us-ascii\",\"US-ASCII\",\"latin-1\",\"latin1\",\"iso-8859-1\",\"ISO-8859-1\",\"cp1252\",\"windows-1252\"],\"description\":\"encode returns str in 2.x; drop decode only for ASCII-compatible codecs.\"}]}",
+  "response_sha256": "ae7c5b551ed1b01026f32f85c29768e2b0d812322f3360bcc63f62d4e03ca860",
+  "source": "live_api"
+}

@@ -1,0 +1,249 @@
+{
+  "schema": "molt.raw_response.v1",
+  "proposal_id": "20261223T153815Z-583278c1",
+  "purpose": "initial_proposal",
+  "context": {
+    "run_id": "20261223T153744Z-8fb616",
+    "migration_id": "pyjwt-1-to-2",
+    "replicate": 2,
+    "proposal_index": 1
+  },
+  "prompt": {
+    "prompt_version": "0.1.0",
+    "system_prompt_sha256": "a4343a7e85a4ffc064d0f75596f698f19cb3cefb9f1b730b20d04bd4089bf407",
+    "turn_sha256": [
+      "decf670251e35498949090bf51ca076f8b68ba35714e4a4c25d535ab01abe433"
+    ],
+    "prompt_sha256": "2f261705388cb2f1663bafa7899161fc9cf3cc77b696d2752116ac91e7cd97e0",
+    "prompt_chars": 22680
+  },
+  "system": "You are an automated migration rule generator. Your task is to generate a single, bounded JSON migration rule bundle for the breaking Python dependency upgrade described in the user prompt. You must strictly output ONLY valid JSON matching the requested schema. Do not include explanation, conversational preamble, markdown backticks, or postscript. Use only the permitted primitive operations: rename_symbol, change_import, rename_argument, add_argument, remove_argument, replace_call, move_flag_into_dict, remove_result_method, and abstain. Do not emit executable Python code.",
+  "turns": [
+    {
+      "role": "user",
+      "text": "## Task\n\nProduce **one JSON migration rule bundle** for the following frozen task. Do not solve anything outside its\nscope, even if you recognize a broader PyJWT 1\u21922 migration.\n\n### Dependency change\n\n- Library: PyJWT\n- Old version: 1.7.1\n- New (target) version: 2.x (verified against 2.9.0 and 2.10.1)\n- Source: PyJWT changelog, https://pyjwt.readthedocs.io/en/stable/changelog.html\n\nSignatures of `jwt.decode`:\n\n- 1.7.1: `decode(jwt, key='', verify=True, algorithms=None, options=None, **kwargs)`\n- 2.x: `decode(jwt, key='', algorithms=None, options=None, ...)`; `verify` is gone\n\n### In-scope edit sites\n\n1. **Exception aliases.** `ExpiredSignature`, `InvalidAudience` and `InvalidIssuer` were removed. Use\n   `ExpiredSignatureError`, `InvalidAudienceError` and `InvalidIssuerError`. Code may take them from `jwt`\n   or from `jwt.exceptions`.\n2. **`verify_expiration=<bool>` passed to `jwt.decode`.** It has no effect in 2.x. Pass\n   `options={\"verify_exp\": <bool>}` instead, merged into existing options.\n3. **`verify=<value>` passed to `jwt.decode`, by keyword or by position.** A false value switched off\n   verification in 1.x. In 2.x that is `options={\"verify_signature\": False}`. A true value needs nothing.\n4. **`.decode(...)` on the result of `jwt.encode`.** `encode` returned ASCII `bytes` in 1.x and returns `str`\n   in 2.x, so the call must be dropped. Drop it only for codecs that read ASCII bytes as the same text.\n\n### Sites that need a person\n\n- A `jwt.decode` call without `algorithms=` raises an error in 2.x unless signature verification is off.\n  Which algorithms are allowed is a security decision. Do not choose them. Abstain on the call.\n\n### Out of scope\n\n- Any other PyJWT 1\u21922 change.\n\n## Example\n\n**Before (PyJWT 1.7.1):**\n\n```python\nimport jwt\n\ndef read(token, secret, strict):\n    try:\n        return jwt.decode(token, secret, strict, algorithms=[\"HS256\"])\n    except jwt.ExpiredSignature:\n        return None\n\ndef make(payload, secret):\n    return jwt.encode(payload, secret, algorithm=\"HS256\").decode(\"utf-8\")\n```\n\n**After (PyJWT 2.x):**\n\n```python\nimport jwt\n\ndef read(token, secret, strict):\n    try:\n        return jwt.decode(token, secret, options=None if strict else {\"verify_signature\": False}, algorithms=[\"HS256\"])\n    except jwt.ExpiredSignatureError:\n        return None\n\ndef make(payload, secret):\n    return jwt.encode(payload, secret, algorithm=\"HS256\")\n```\n\n## Negative examples (do not edit these)\n\n```python\n# Methods of other objects.\nraw_bytes.decode(\"utf-8\")\ncodec.decode(token, verify=False)\n\n# Already-migrated code. Applying the rule again must be a no-op.\njwt.decode(token, secret, algorithms=[\"HS256\"], options={\"verify_exp\": False})\n```\n\n## Output format\n\nRespond with **only** one JSON object that validates against the Molt rule schema `molt.rule.v3`\n(the full JSON Schema is appended after this packet). The envelope for this task is fixed:\n\n```json\n{\n  \"schema_version\": \"molt.rule.v3\",\n  \"bundle_id\": \"pyjwt-1-to-2-wide\",\n  \"bundle_version\": \"0.1.0\",\n  \"applies_to\": {\"library\": \"PyJWT\", \"import_module\": \"jwt\",\n                 \"old_version_range\": \">=1.5,<2.0\", \"new_version_range\": \">=2.0,<3.0\"},\n  \"operations\": []\n}\n```\n\nFill `operations` using only the schema's primitives. Notes on the less obvious ones:\n\n- `move_flag_into_dict` replaces a boolean argument, wherever it is passed, by an entry in a dict argument.\n  `positional_parameters` is the **old** signature's parameter order.\n- `remove_result_method` drops a method call on a function's result. `allowed_arguments` lists the string\n  arguments with which it may be dropped.\n- `abstain` marks calls for a person. `when_keyword_absent` limits it to calls without that argument;\n  `unless_argument_false` exempts calls whose flag is a literal `False`, and must be directly followed by the\n  `move_flag_into_dict` for that flag.\n- Operations run in order. Every operation on the arguments of one call must list the same\n  `positional_parameters`, and none may change them after a `move_flag_into_dict`.\n\nEvery operation needs a unique lowercase `id`. Values are typed literals such as\n`{\"type\": \"bool\", \"value\": false}`, never code strings. `description` and `reason` are ignored by the engine.\n\n## Rule schema (JSON Schema, molt.rule.v3)\n\n```json\n{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"$id\": \"https://molt.invalid/schemas/rule-bundle/v3.json\",\n  \"title\": \"MoltRuleBundle\",\n  \"description\": \"Canonical Molt rule bundle schema, version molt.rule.v3: everything in molt.rule.v2 plus remove_result_method, move_flag_into_dict and two optional abstain fields. Structural (JSON Schema) layer only; the semantic checks listed in DOCS/RULE_SPEC.md section 5 are enforced by src/molt/schema.py. Free-text fields (description, reason) are documentation and are never read by the engine.\",\n  \"type\": \"object\",\n  \"required\": [\n    \"schema_version\",\n    \"bundle_id\",\n    \"bundle_version\",\n    \"applies_to\",\n    \"operations\"\n  ],\n  \"additionalProperties\": false,\n  \"properties\": {\n    \"schema_version\": {\n      \"const\": \"molt.rule.v3\"\n    },\n    \"bundle_id\": {\n      \"$ref\": \"#/$defs/slug\"\n    },\n    \"bundle_version\": {\n      \"type\": \"string\",\n      \"pattern\": \"^[0-9]+\\\\.[0-9]+\\\\.[0-9]+$\"\n    },\n    \"applies_to\": {\n      \"type\": \"object\",\n      \"required\": [\n        \"library\",\n        \"old_version_range\",\n        \"new_version_range\"\n      ],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"library\": {\n          \"type\": \"string\",\n          \"pattern\": \"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$\"\n        },\n        \"import_module\": {\n          \"$ref\": \"#/$defs/identifier\"\n        },\n        \"old_version_range\": {\n          \"$ref\": \"#/$defs/version_range\"\n        },\n        \"new_version_range\": {\n          \"$ref\": \"#/$defs/version_range\"\n        }\n      }\n    },\n    \"operations\": {\n      \"type\": \"array\",\n      \"minItems\": 1,\n      \"maxItems\": 32,\n      \"items\": {\n        \"$ref\": \"#/$defs/operation\"\n      }\n    },\n    \"provenance\": {\n      \"type\": \"object\",\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"authored_by\": {\n          \"$ref\": \"#/$defs/text\"\n        },\n        \"generated_by\": {\n          \"$ref\": \"#/$defs/text\"\n        },\n        \"timestamp\": {\n          \"$ref\": \"#/$defs/text\"\n        },\n        \"source\": {\n          \"$ref\": \"#/$defs/text\"\n        }\n      }\n    }\n  },\n  \"$defs\": {\n    \"slug\": {\n      \"type\": \"string\",\n      \"pattern\": \"^[a-z0-9][a-z0-9._-]{0,63}$\"\n    },\n    \"identifier\": {\n      \"type\": \"string\",\n      \"pattern\": \"^[A-Za-z_][A-Za-z0-9_]{0,63}$\"\n    },\n    \"qualified_name\": {\n      \"description\": \"Dotted import path of a module-level symbol, e.g. jwt.decode. At least two components.\",\n      \"type\": \"string\",\n      \"maxLength\": 200,\n      \"pattern\": \"^[A-Za-z_][A-Za-z0-9_]*(\\\\.[A-Za-z_][A-Za-z0-9_]*)+$\"\n    },\n    \"module_path\": {\n      \"type\": \"string\",\n      \"maxLength\": 200,\n      \"pattern\": \"^[A-Za-z_][A-Za-z0-9_]*(\\\\.[A-Za-z_][A-Za-z0-9_]*)*$\"\n    },\n    \"version_range\": {\n      \"description\": \"PEP 440-style specifier set, e.g. '>=1.5,<2.0'. Documentation for the harness; the engine does not install dependencies.\",\n      \"type\": \"string\",\n      \"maxLength\": 64,\n      \"pattern\": \"^(\\\\s*(==|!=|<=|>=|<|>|~=)\\\\s*[0-9][0-9A-Za-z.*+-]*\\\\s*)(,\\\\s*(==|!=|<=|>=|<|>|~=)\\\\s*[0-9][0-9A-Za-z.*+-]*\\\\s*)*$\"\n    },\n    \"positional_parameters\": {\n      \"description\": \"Names of the callee's leading positional parameters in the OLD version, in order. Needed because the engine does not know signatures.\",\n      \"type\": \"array\",\n      \"minItems\": 1,\n      \"maxItems\": 16,\n      \"uniqueItems\": true,\n      \"items\": {\n        \"$ref\": \"#/$defs/identifier\"\n      }\n    },\n    \"text\": {\n      \"type\": \"string\",\n      \"maxLength\": 500\n    },\n    \"op_id\": {\n      \"$ref\": \"#/$defs/slug\"\n    },\n    \"typed_value\": {\n      \"description\": \"A typed literal. Raw source-code strings are not accepted anywhere in the schema.\",\n      \"oneOf\": [\n        {\n          \"type\": \"object\",\n          \"additionalProperties\": false,\n          \"required\": [\n            \"type\",\n            \"value\"\n          ],\n          \"properties\": {\n            \"type\": {\n              \"const\": \"bool\"\n            },\n            \"value\": {\n              \"type\": \"boolean\"\n            }\n          }\n        },\n        {\n          \"type\": \"object\",\n          \"additionalProperties\": false,\n          \"required\": [\n            \"type\",\n            \"value\"\n          ],\n          \"properties\": {\n            \"type\": {\n              \"const\": \"int\"\n            },\n            \"value\": {\n              \"type\": \"integer\",\n              \"minimum\": -1000000000,\n              \"maximum\": 1000000000\n            }\n          }\n        },\n        {\n          \"type\": \"object\",\n          \"additionalProperties\": false,\n          \"required\": [\n            \"type\",\n            \"value\"\n          ],\n          \"properties\": {\n            \"type\": {\n              \"const\": \"str\"\n            },\n            \"value\": {\n              \"type\": \"string\",\n              \"maxLength\": 200\n            }\n          }\n        },\n        {\n          \"type\": \"object\",\n          \"additionalProperties\": false,\n          \"required\": [\n            \"type\"\n          ],\n          \"properties\": {\n            \"type\": {\n              \"const\": \"none\"\n            }\n          }\n        }\n      ]\n    },\n    \"argument_edit\": {\n      \"description\": \"One edit to the keyword arguments of a single matched call. All edits in a replace_call apply atomically: every edit applies or the site abstains.\",\n      \"oneOf\": [\n        {\n          \"type\": \"object\",\n          \"additionalProperties\": false,\n          \"required\": [\n            \"kind\",\n            \"keyword\",\n            \"dict_keyword\",\n            \"dict_key\"\n          ],\n          \"properties\": {\n            \"kind\": {\n              \"const\": \"move_keyword_into_dict\"\n            },\n            \"keyword\": {\n              \"$ref\": \"#/$defs/identifier\"\n            },\n            \"dict_keyword\": {\n              \"$ref\": \"#/$defs/identifier\"\n            },\n            \"dict_key\": {\n              \"type\": \"string\",\n              \"pattern\": \"^[A-Za-z_][A-Za-z0-9_]{0,63}$\"\n            },\n            \"when_dict_exists\": {\n              \"enum\": [\n                \"merge\",\n                \"abstain\"\n              ],\n              \"default\": \"merge\"\n            }\n          }\n        },\n        {\n          \"type\": \"object\",\n          \"additionalProperties\": false,\n          \"required\": [\n            \"kind\",\n            \"keyword\",\n            \"new_keyword\"\n          ],\n          \"properties\": {\n            \"kind\": {\n              \"const\": \"rename_keyword\"\n            },\n            \"keyword\": {\n              \"$ref\": \"#/$defs/identifier\"\n            },\n            \"new_keyword\": {\n              \"$ref\": \"#/$defs/identifier\"\n            }\n          }\n        },\n        {\n          \"type\": \"object\",\n          \"additionalProperties\": false,\n          \"required\": [\n            \"kind\",\n            \"keyword\"\n          ],\n          \"properties\": {\n            \"kind\": {\n              \"const\": \"remove_keyword\"\n            },\n            \"keyword\": {\n              \"$ref\": \"#/$defs/identifier\"\n            }\n          }\n        },\n        {\n          \"type\": \"object\",\n          \"additionalProperties\": false,\n          \"required\": [\n            \"kind\",\n            \"keyword\",\n            \"value\"\n          ],\n          \"properties\": {\n            \"kind\": {\n              \"const\": \"add_keyword\"\n            },\n            \"keyword\": {\n              \"$ref\": \"#/$defs/identifier\"\n            },\n            \"value\": {\n              \"$ref\": \"#/$defs/typed_value\"\n            }\n          }\n        }\n      ]\n    },\n    \"operation\": {\n      \"type\": \"object\",\n      \"required\": [\n        \"op\"\n      ],\n      \"properties\": {\n        \"op\": {\n          \"enum\": [\n            \"rename_symbol\",\n            \"change_import\",\n            \"rename_argument\",\n            \"add_argument\",\n            \"remove_argument\",\n            \"replace_call\",\n            \"remove_result_method\",\n            \"move_flag_into_dict\",\n            \"abstain\"\n          ]\n        }\n      },\n      \"allOf\": [\n        {\n          \"if\": {\n            \"properties\": {\n              \"op\": {\n                \"const\": \"rename_symbol\"\n              }\n            }\n          },\n          \"then\": {\n            \"additionalProperties\": false,\n            \"required\": [\n              \"op\",\n              \"id\",\n              \"qualified_old_name\",\n              \"qualified_new_name\"\n            ],\n            \"properties\": {\n              \"op\": true,\n              \"id\": {\n                \"$ref\": \"#/$defs/op_id\"\n              },\n              \"qualified_old_name\": {\n                \"$ref\": \"#/$defs/qualified_name\"\n              },\n              \"qualified_new_name\": {\n                \"$ref\": \"#/$defs/qualified_name\"\n              },\n              \"description\": {\n                \"$ref\": \"#/$defs/text\"\n              }\n            }\n          }\n        },\n        {\n          \"if\": {\n            \"properties\": {\n              \"op\": {\n                \"const\": \"change_import\"\n              }\n            }\n          },\n          \"then\": {\n            \"additionalProperties\": false,\n            \"required\": [\n              \"op\",\n              \"id\",\n              \"old_module\",\n              \"new_module\",\n              \"name\"\n            ],\n            \"properties\": {\n              \"op\": true,\n              \"id\": {\n                \"$ref\": \"#/$defs/op_id\"\n              },\n              \"old_module\": {\n                \"$ref\": \"#/$defs/module_path\"\n              },\n              \"new_module\": {\n                \"$ref\": \"#/$defs/module_path\"\n              },\n              \"name\": {\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"new_name\": {\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"description\": {\n                \"$ref\": \"#/$defs/text\"\n              }\n            }\n          }\n        },\n        {\n          \"if\": {\n            \"properties\": {\n              \"op\": {\n                \"const\": \"rename_argument\"\n              }\n            }\n          },\n          \"then\": {\n            \"additionalProperties\": false,\n            \"required\": [\n              \"op\",\n              \"id\",\n              \"target_call\",\n              \"old_arg_name\",\n              \"new_arg_name\"\n            ],\n            \"properties\": {\n              \"op\": true,\n              \"id\": {\n                \"$ref\": \"#/$defs/op_id\"\n              },\n              \"target_call\": {\n                \"$ref\": \"#/$defs/qualified_name\"\n              },\n              \"old_arg_name\": {\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"new_arg_name\": {\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"description\": {\n                \"$ref\": \"#/$defs/text\"\n              },\n              \"positional_parameters\": {\n                \"$ref\": \"#/$defs/positional_parameters\"\n              }\n            }\n          }\n        },\n        {\n          \"if\": {\n            \"properties\": {\n              \"op\": {\n                \"const\": \"add_argument\"\n              }\n            }\n          },\n          \"then\": {\n            \"additionalProperties\": false,\n            \"required\": [\n              \"op\",\n              \"id\",\n              \"target_call\",\n              \"arg_name\",\n              \"value\"\n            ],\n            \"properties\": {\n              \"op\": true,\n              \"id\": {\n                \"$ref\": \"#/$defs/op_id\"\n              },\n              \"target_call\": {\n                \"$ref\": \"#/$defs/qualified_name\"\n              },\n              \"arg_name\": {\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"value\": {\n                \"$ref\": \"#/$defs/typed_value\"\n              },\n              \"description\": {\n                \"$ref\": \"#/$defs/text\"\n              },\n              \"positional_parameters\": {\n                \"$ref\": \"#/$defs/positional_parameters\"\n              }\n            }\n          }\n        },\n        {\n          \"if\": {\n            \"properties\": {\n              \"op\": {\n                \"const\": \"remove_argument\"\n              }\n            }\n          },\n          \"then\": {\n            \"additionalProperties\": false,\n            \"required\": [\n              \"op\",\n              \"id\",\n              \"target_call\",\n              \"arg_name\"\n            ],\n            \"properties\": {\n              \"op\": true,\n              \"id\": {\n                \"$ref\": \"#/$defs/op_id\"\n              },\n              \"target_call\": {\n                \"$ref\": \"#/$defs/qualified_name\"\n              },\n              \"arg_name\": {\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"description\": {\n                \"$ref\": \"#/$defs/text\"\n              }\n            }\n          }\n        },\n        {\n          \"if\": {\n            \"properties\": {\n              \"op\": {\n                \"const\": \"replace_call\"\n              }\n            }\n          },\n          \"then\": {\n            \"additionalProperties\": false,\n            \"required\": [\n              \"op\",\n              \"id\",\n              \"target_call\",\n              \"trigger_keyword\",\n              \"argument_edits\"\n            ],\n            \"properties\": {\n              \"op\": true,\n              \"id\": {\n                \"$ref\": \"#/$defs/op_id\"\n              },\n              \"target_call\": {\n                \"$ref\": \"#/$defs/qualified_name\"\n              },\n              \"trigger_keyword\": {\n                \"description\": \"A call site is a candidate only when this keyword argument is present.\",\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"argument_edits\": {\n                \"type\": \"array\",\n                \"minItems\": 1,\n                \"maxItems\": 8,\n                \"items\": {\n                  \"$ref\": \"#/$defs/argument_edit\"\n                }\n              },\n              \"description\": {\n                \"$ref\": \"#/$defs/text\"\n              },\n              \"positional_parameters\": {\n                \"$ref\": \"#/$defs/positional_parameters\"\n              }\n            }\n          }\n        },\n        {\n          \"if\": {\n            \"properties\": {\n              \"op\": {\n                \"const\": \"remove_result_method\"\n              }\n            }\n          },\n          \"then\": {\n            \"additionalProperties\": false,\n            \"required\": [\n              \"op\",\n              \"id\",\n              \"target_call\",\n              \"method\",\n              \"allowed_arguments\"\n            ],\n            \"properties\": {\n              \"op\": true,\n              \"id\": {\n                \"$ref\": \"#/$defs/op_id\"\n              },\n              \"target_call\": {\n                \"$ref\": \"#/$defs/qualified_name\"\n              },\n              \"method\": {\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"allowed_arguments\": {\n                \"description\": \"The method call may be dropped if it has no arguments, or exactly one positional string literal from this list.\",\n                \"type\": \"array\",\n                \"maxItems\": 16,\n                \"uniqueItems\": true,\n                \"items\": {\n                  \"type\": \"string\",\n                  \"maxLength\": 64\n                }\n              },\n              \"description\": {\n                \"$ref\": \"#/$defs/text\"\n              }\n            }\n          }\n        },\n        {\n          \"if\": {\n            \"properties\": {\n              \"op\": {\n                \"const\": \"move_flag_into_dict\"\n              }\n            }\n          },\n          \"then\": {\n            \"additionalProperties\": false,\n            \"required\": [\n              \"op\",\n              \"id\",\n              \"target_call\",\n              \"keyword\",\n              \"positional_parameters\",\n              \"dict_keyword\",\n              \"dict_key\"\n            ],\n            \"properties\": {\n              \"op\": true,\n              \"id\": {\n                \"$ref\": \"#/$defs/op_id\"\n              },\n              \"target_call\": {\n                \"$ref\": \"#/$defs/qualified_name\"\n              },\n              \"keyword\": {\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"positional_parameters\": {\n                \"$ref\": \"#/$defs/positional_parameters\"\n              },\n              \"dict_keyword\": {\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"dict_key\": {\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"description\": {\n                \"$ref\": \"#/$defs/text\"\n              }\n            }\n          }\n        },\n        {\n          \"if\": {\n            \"properties\": {\n              \"op\": {\n                \"const\": \"abstain\"\n              }\n            }\n          },\n          \"then\": {\n            \"additionalProperties\": false,\n            \"required\": [\n              \"op\",\n              \"id\",\n              \"target_call\",\n              \"reason\"\n            ],\n            \"properties\": {\n              \"op\": true,\n              \"id\": {\n                \"$ref\": \"#/$defs/op_id\"\n              },\n              \"target_call\": {\n                \"$ref\": \"#/$defs/qualified_name\"\n              },\n              \"when_keyword_absent\": {\n                \"description\": \"If set, only call sites lacking this keyword are flagged. If omitted, every call site is flagged.\",\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"positional_parameters\": {\n                \"$ref\": \"#/$defs/positional_parameters\"\n              },\n              \"unless_argument_false\": {\n                \"description\": \"Do not flag a call that passes the literal False for this parameter. Requires positional_parameters, and the next operation must be the move_flag_into_dict for the same call and parameter.\",\n                \"$ref\": \"#/$defs/identifier\"\n              },\n              \"reason\": {\n                \"type\": \"string\",\n                \"minLength\": 1,\n                \"maxLength\": 500\n              }\n            }\n          }\n        }\n      ]\n    }\n  }\n}\n```\n"
+    }
+  ],
+  "response": {
+    "text": "{\"schema_version\":\"molt.rule.v3\",\"bundle_id\":\"pyjwt-1-to-2-wide\",\"bundle_version\":\"0.1.0\",\"applies_to\":{\"library\":\"PyJWT\",\"import_module\":\"jwt\",\"old_version_range\":\">=1.5,<2.0\",\"new_version_range\":\">=2.0,<3.0\"},\"operations\":[{\"op\":\"rename_symbol\",\"id\":\"rename-expired-signature\",\"qualified_old_name\":\"jwt.ExpiredSignature\",\"qualified_new_name\":\"jwt.ExpiredSignatureError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-invalid-audience\",\"qualified_old_name\":\"jwt.InvalidAudience\",\"qualified_new_name\":\"jwt.InvalidAudienceError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-invalid-issuer\",\"qualified_old_name\":\"jwt.InvalidIssuer\",\"qualified_new_name\":\"jwt.InvalidIssuerError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-exceptions-expired-signature\",\"qualified_old_name\":\"jwt.exceptions.ExpiredSignature\",\"qualified_new_name\":\"jwt.exceptions.ExpiredSignatureError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-exceptions-invalid-audience\",\"qualified_old_name\":\"jwt.exceptions.InvalidAudience\",\"qualified_new_name\":\"jwt.exceptions.InvalidAudienceError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-exceptions-invalid-issuer\",\"qualified_old_name\":\"jwt.exceptions.InvalidIssuer\",\"qualified_new_name\":\"jwt.exceptions.InvalidIssuerError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"replace_call\",\"id\":\"move-verify-expiration-into-options\",\"target_call\":\"jwt.decode\",\"trigger_keyword\":\"verify_expiration\",\"positional_parameters\":[\"jwt\",\"key\",\"verify\",\"algorithms\",\"options\"],\"argument_edits\":[{\"kind\":\"move_keyword_into_dict\",\"keyword\":\"verify_expiration\",\"dict_keyword\":\"options\",\"dict_key\":\"verify_exp\",\"when_dict_exists\":\"merge\"}],\"description\":\"verify_expiration has no effect in 2.x; use options verify_exp.\"},{\"op\":\"abstain\",\"id\":\"abstain-decode-without-algorithms\",\"target_call\":\"jwt.decode\",\"when_keyword_absent\":\"algorithms\",\"positional_parameters\":[\"jwt\",\"key\",\"verify\",\"algorithms\",\"options\"],\"unless_argument_false\":\"verify\",\"reason\":\"PyJWT 2.x requires algorithms when verifying signatures. Which algorithms are allowed is a security decision for a person.\"},{\"op\":\"move_flag_into_dict\",\"id\":\"move-verify-into-options\",\"target_call\":\"jwt.decode\",\"keyword\":\"verify\",\"positional_parameters\":[\"jwt\",\"key\",\"verify\",\"algorithms\",\"options\"],\"dict_keyword\":\"options\",\"dict_key\":\"verify_signature\",\"description\":\"verify was removed in 2.x; a false value becomes options verify_signature False.\"},{\"op\":\"remove_result_method\",\"id\":\"drop-encode-result-decode\",\"target_call\":\"jwt.encode\",\"method\":\"decode\",\"allowed_arguments\":[\"utf-8\",\"UTF-8\",\"utf8\",\"UTF8\",\"utf_8\",\"ascii\",\"ASCII\",\"us-ascii\",\"US-ASCII\",\"latin-1\",\"latin1\",\"iso-8859-1\",\"ISO-8859-1\",\"cp1252\",\"windows-1252\"],\"description\":\"encode returns str in 2.x; drop decode only for ASCII-compatible codecs.\"}]}",
+    "finish_reason": "end_turn",
+    "truncated": false,
+    "blocked": false,
+    "usage": {
+      "prompt_tokens": 8361,
+      "cached_prompt_tokens": 7948,
+      "output_tokens": 1321,
+      "thinking_tokens": 699,
+      "total_tokens": 10381
+    },
+    "attempts": [
+      {
+        "attempt": 1,
+        "http_status": 200,
+        "latency_ms": 14624.88,
+        "error": null
+      }
+    ],
+    "latency_ms": 14624.88,
+    "model_version": "claude-opus-5-6",
+    "error": null,
+    "permanent_error": false,
+    "response_id": "msg_011CiJua19kYAE9s5TsvNa8M",
+    "raw_response": {
+      "init": {
+        "model": "claude-opus-5-6",
+        "tools": [],
+        "mcp_servers": [],
+        "apiKeySource": "none",
+        "claude_code_version": "2.1.357",
+        "output_style": "default",
+        "plugins": [
+          {
+            "name": "cc-plugin-agents-md",
+            "path": "builtin",
+            "source": "cc-plugin-agents-md@builtin"
+          },
+          {
+            "name": "cc-plugin-privacy",
+            "path": "builtin",
+            "source": "cc-plugin-privacy@builtin"
+          },
+          {
+            "name": "cc-plugin-plugin-authoring",
+            "path": "builtin",
+            "source": "cc-plugin-plugin-authoring@builtin"
+          },
+          {
+            "name": "cc-plugin-flag-gate",
+            "path": "builtin",
+            "source": "cc-plugin-flag-gate@builtin"
+          },
+          {
+            "name": "cc-plugin-flag",
+            "path": "builtin",
+            "source": "cc-plugin-flag@builtin"
+          },
+          {
+            "name": "cc-plugin-verbs",
+            "path": "builtin",
+            "source": "cc-plugin-verbs@builtin"
+          }
+        ],
+        "skills": []
+      },
+      "messages": [
+        {
+          "model": "claude-opus-5-6",
+          "id": "msg_011CiJua19kYAE9s5TsvNa8M",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "signature": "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"
+            }
+          ],
+          "container": null,
+          "stop_reason": null,
+          "stop_sequence": null,
+          "stop_details": null,
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 411,
+            "cache_read_input_tokens": 7948,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 411
+            },
+            "output_tokens": 2,
+            "service_tier": "standard",
+            "inference_geo": "global",
+            "speed": "standard"
+          },
+          "input_transformations": [],
+          "diagnostics": null,
+          "context_management": null
+        },
+        {
+          "model": "claude-opus-5-6",
+          "id": "msg_011CiJua19kYAE9s5TsvNa8M",
+          "type": "message",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"schema_version\":\"molt.rule.v3\",\"bundle_id\":\"pyjwt-1-to-2-wide\",\"bundle_version\":\"0.1.0\",\"applies_to\":{\"library\":\"PyJWT\",\"import_module\":\"jwt\",\"old_version_range\":\">=1.5,<2.0\",\"new_version_range\":\">=2.0,<3.0\"},\"operations\":[{\"op\":\"rename_symbol\",\"id\":\"rename-expired-signature\",\"qualified_old_name\":\"jwt.ExpiredSignature\",\"qualified_new_name\":\"jwt.ExpiredSignatureError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-invalid-audience\",\"qualified_old_name\":\"jwt.InvalidAudience\",\"qualified_new_name\":\"jwt.InvalidAudienceError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-invalid-issuer\",\"qualified_old_name\":\"jwt.InvalidIssuer\",\"qualified_new_name\":\"jwt.InvalidIssuerError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-exceptions-expired-signature\",\"qualified_old_name\":\"jwt.exceptions.ExpiredSignature\",\"qualified_new_name\":\"jwt.exceptions.ExpiredSignatureError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-exceptions-invalid-audience\",\"qualified_old_name\":\"jwt.exceptions.InvalidAudience\",\"qualified_new_name\":\"jwt.exceptions.InvalidAudienceError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"rename_symbol\",\"id\":\"rename-exceptions-invalid-issuer\",\"qualified_old_name\":\"jwt.exceptions.InvalidIssuer\",\"qualified_new_name\":\"jwt.exceptions.InvalidIssuerError\",\"description\":\"Alias removed in PyJWT 2.x.\"},{\"op\":\"replace_call\",\"id\":\"move-verify-expiration-into-options\",\"target_call\":\"jwt.decode\",\"trigger_keyword\":\"verify_expiration\",\"positional_parameters\":[\"jwt\",\"key\",\"verify\",\"algorithms\",\"options\"],\"argument_edits\":[{\"kind\":\"move_keyword_into_dict\",\"keyword\":\"verify_expiration\",\"dict_keyword\":\"options\",\"dict_key\":\"verify_exp\",\"when_dict_exists\":\"merge\"}],\"description\":\"verify_expiration has no effect in 2.x; use options verify_exp.\"},{\"op\":\"abstain\",\"id\":\"abstain-decode-without-algorithms\",\"target_call\":\"jwt.decode\",\"when_keyword_absent\":\"algorithms\",\"positional_parameters\":[\"jwt\",\"key\",\"verify\",\"algorithms\",\"options\"],\"unless_argument_false\":\"verify\",\"reason\":\"PyJWT 2.x requires algorithms when verifying signatures. Which algorithms are allowed is a security decision for a person.\"},{\"op\":\"move_flag_into_dict\",\"id\":\"move-verify-into-options\",\"target_call\":\"jwt.decode\",\"keyword\":\"verify\",\"positional_parameters\":[\"jwt\",\"key\",\"verify\",\"algorithms\",\"options\"],\"dict_keyword\":\"options\",\"dict_key\":\"verify_signature\",\"description\":\"verify was removed in 2.x; a false value becomes options verify_signature False.\"},{\"op\":\"remove_result_method\",\"id\":\"drop-encode-result-decode\",\"target_call\":\"jwt.encode\",\"method\":\"decode\",\"allowed_arguments\":[\"utf-8\",\"UTF-8\",\"utf8\",\"UTF8\",\"utf_8\",\"ascii\",\"ASCII\",\"us-ascii\",\"US-ASCII\",\"latin-1\",\"latin1\",\"iso-8859-1\",\"ISO-8859-1\",\"cp1252\",\"windows-1252\"],\"description\":\"encode returns str in 2.x; drop decode only for ASCII-compatible codecs.\"}]}"
+            }
+          ],
+          "container": null,
+          "stop_reason": null,
+          "stop_sequence": null,
+          "stop_details": null,
+          "usage": {
+            "input_tokens": 2,
+            "cache_creation_input_tokens": 411,
+            "cache_read_input_tokens": 7948,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 411
+            },
+            "output_tokens": 2,
+            "service_tier": "standard",
+            "inference_geo": "global",
+            "speed": "standard"
+          },
+          "input_transformations": [],
+          "diagnostics": null,
+          "context_management": null
+        }
+      ],
+      "rate_limits": [
+        {
+          "status": "allowed",
+          "resetsAt": 1798056600,
+          "rateLimitType": "five_hour",
+          "overageStatus": "rejected",
+          "overageDisabledReason": "org_level_disabled",
+          "isUsingOverage": false,
+          "unifiedWindows": {
+            "five_hour": {
+              "utilization": 0.15,
+              "resetsAt": 1798056600,
+              "status": "allowed"
+            },
+            "seven_day": {
+              "utilization": 0.37,
+              "resetsAt": 1798552800,
+              "status": "allowed"
+            }
+          },
+          "usageScopes": {
+            "others": {}
+          }
+        }
+      ],
+      "result": {
+        "subtype": "success",
+        "is_error": false,
+        "stop_reason": "end_turn",
+        "num_turns": 1,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 411,
+          "cache_read_input_tokens": 7948,
+          "output_tokens": 2020,
+          "output_tokens_details": {
+            "thinking_tokens": 699
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 411,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "modelUsage": {
+          "claude-opus-5-6": {
+            "inputTokens": 2,
+            "outputTokens": 2020,
+            "cacheReadInputTokens": 7948,
+            "cacheCreationInputTokens": 411,
+            "webSearchRequests": 0,
+            "costUSD": 0.04528560000000001,
+            "contextWindow": 1000000,
+            "maxOutputTokens": 128000,
+            "thinkingTokens": 699,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationEphemeral1hInputTokens": 411,
+            "canonicalModel": "claude-opus-5-6",
+            "provider": "firstParty",
+            "costBasis": "list"
+          }
+        },
+        "duration_api_ms": 14423,
+        "api_error_status": null
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "http_status": 200,
+          "latency_ms": 14624.88,
+          "error": null
+        }
+      ],
+      "api_requests": 1,
+      "list_price_equivalent_usd": 0.04528560000000001,
+      "stderr": "",
+      "process_note": null
+    },
+    "source": "live_api"
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "schema": "molt.repair_sweep.v1",
+  "migration_id": "pyjwt-1-to-2",
+  "partition": "development",
+  "rule": "smallest b in {1,2,3,5} with S(b) >= max S - max(1, ceil(0.10*N_dev_runs)) and all required safety fixtures passing (protocol.md section 5)",
+  "run_ids": [
+    "20261223T153604Z-fdcf7c",
+    "20261223T153744Z-8fb616"
+  ],
+  "replicates": 2,
+  "development_repositories": 4,
+  "n_dev_runs": 8,
+  "max_successes": 6,
+  "tolerance": 1,
+  "threshold": 5,
+  "budgets": [
+    {
+      "budget": 1,
+      "verified_successes": 6,
+      "requests": 2,
+      "api_requests": 2,
+      "excused_abstentions": 4,
+      "requests_per_success": 0.3333,
+      "marginal_successes": null,
+      "required_fixtures_pass": true,
+      "replicates_without_safe_rule": [],
+      "paired_vs_initial": {
+        "helped": [],
+        "harmed": [],
+        "unchanged": 8
+      }
+    },
+    {
+      "budget": 2,
+      "verified_successes": 6,
+      "requests": 4,
+      "api_requests": 4,
+      "excused_abstentions": 4,
+      "requests_per_success": 0.6667,
+      "marginal_successes": 0,
+      "required_fixtures_pass": true,
+      "replicates_without_safe_rule": [],
+      "paired_vs_initial": {
+        "helped": [],
+        "harmed": [],
+        "unchanged": 8
+      }
+    },
+    {
+      "budget": 3,
+      "verified_successes": 6,
+      "requests": 4,
+      "api_requests": 4,
+      "excused_abstentions": 4,
+      "requests_per_success": 0.6667,
+      "marginal_successes": 0,
+      "required_fixtures_pass": true,
+      "replicates_without_safe_rule": [],
+      "paired_vs_initial": {
+        "helped": [],
+        "harmed": [],
+        "unchanged": 8
+      }
+    },
+    {
+      "budget": 5,
+      "verified_successes": 6,
+      "requests": 4,
+      "api_requests": 4,
+      "excused_abstentions": 4,
+      "requests_per_success": 0.6667,
+      "marginal_successes": 0,
+      "required_fixtures_pass": true,
+      "replicates_without_safe_rule": [],
+      "paired_vs_initial": {
+        "helped": [],
+        "harmed": [],
+        "unchanged": 8
+      }
+    }
+  ],
+  "selected_budget": 1,
+  "responses_live": true,
+  "response_sources": [
+    "live_api"
+  ],
+  "generation": {
+    "model_requested": "claude-opus-5-6",
+    "generation_config": {
+      "effort": "low",
+      "max_output_tokens": 8192,
+      "cli_version": "2.1.357"
+    },
+    "prompt_version": "0.1.0",
+    "system_prompt_sha256": "a4343a7e85a4ffc064d0f75596f698f19cb3cefb9f1b730b20d04bd4089bf407",
+    "repair_instructions_sha256": "2d7b39277355d44ba71bd5be11edd0ccb1f616c9e354a85aecabdbb70a10b91e"
+  },
+  "model_versions": [
+    "claude-opus-5-6"
+  ],
+  "verifier": "docker harness",
+  "notes": [],
+  "calls": {
+    "started": 4,
+    "answered": 4,
+    "failed": [],
+    "interrupted": 0
+  }
+}

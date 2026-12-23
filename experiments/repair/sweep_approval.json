@@ -1,0 +1,9 @@
+{
+  "approved_by": "vanshbahl",
+  "approved_at": "2026-12-23",
+  "note": "Written by Claude Code from the operator's answers in the session: packet approved, usage credits confirmed off, this name given for the approval. Protocol 0.15.0 was completed after those answers; section 5 did not change.",
+  "protocol_sha256": "6438107b3c6e20f5028ebf2628a6dee9f46f73833640e254375ced6be85f7934",
+  "packet_sha256": "f39b4088d73c94f3832d27087c93815ce020f3b924b340a1f6d8473122dba3fd",
+  "fixtures_sha256": "a2408f56f2b136267931afee4071e51cd8cd5d349b5028d6f5744d31dc8e6ac7",
+  "labels_sha256": "b4833ed00637ef593bf02b8c8a7d5aa4bfcb482cbcd6d06711e873837bb22b8c"
+}

@@ -45,7 +45,9 @@
     ],
     "repair_proposal_sweep_basis": "Restated from ROADMAP.md#development-set-repair-policy and protocol.md §5.",
     "v1_repair_cap_provisional_default": 3,
-    "v1_repair_cap_status": "PROVISIONAL, NOT EMPIRICALLY SELECTED. 3 total proposals (1 initial + 2 repairs) is a policy prior used only so downstream configuration has a placeholder. The final V1 cap is selected at M5 from the development 1/2/3/5 sweep by the registered rule in protocol.md §5 and frozen at M7/M8 before any held-out evaluation.",
+    "v1_repair_cap_selected_at_m5": 1,
+    "v1_repair_cap_selection_evidence": "experiments/measured_runs/m5_sweep_20261223/sweep.json (protocol.md section 23). All budgets scored 6 of 8, so the smallest was selected. Frozen at M7/M8.",
+    "v1_repair_cap_status": "The default of 3 is superseded by v1_repair_cap_selected_at_m5. It was PROVISIONAL, NOT EMPIRICALLY SELECTED. 3 total proposals (1 initial + 2 repairs) is a policy prior used only so downstream configuration has a placeholder. The final V1 cap is selected at M5 from the development 1/2/3/5 sweep by the registered rule in protocol.md §5 and frozen at M7/M8 before any held-out evaluation.",
     "v1_repair_cap_selection_rule": "Smallest budget b in {1,2,3,5} whose development verified-success count is within max(1 repository, 10% of development repositories x replicates) of the best count in the sweep, with all required safety fixtures passing; ties -> smaller b.",
     "withdrawn_rationale": "The v0.3.0/v0.4.0 claim that '>80% of fixable errors resolve within two feedback rounds (BigBag, SPELL)' was not verified against a specific reported result in those papers and is withdrawn; it is not used as justification."
   },
@@ -58,7 +60,7 @@
     "never_retried": "HTTP 400/401/403/404 and other permanent 4xx"
   },
   "explicitly_not_frozen_by_this_file": [
-    "The V1 repair cap (M5 selection, M7/M8 freeze).",
+    "The V1 repair cap (selected at M5, frozen at M7/M8).",
     "Final M6 dataset-wide repository counts and splits (Phase 6 supply data).",
     "Final M7/M8 numeric budgets for Arms A and B (needs admitted development repositories).",
     "Per-request token budgets for direct arms."

@@ -233,7 +233,8 @@ Complete M7 development cost measurements before closing M6 when they affect aff
   - practical-threshold, caching, direct-exemplar, repair-budget selection, expansion/stop, split and audit policies (protocol §§1, 5, 6, 15–18);
   - hardened pilot runner;
   - protocol v0.5.0 plus hash.
-- **Provisional (labelled):** the V1 repair cap of 3, which M5 selects by the registered rule and M7/M8 freezes; screening ceilings; Free Tier rate figures.
+- **Selected at M5, frozen at M7/M8:** the V1 repair cap of 1.
+- **Provisional (labelled):** screening ceilings; Free Tier rate figures.
 - **Done:** the measured PyJWT generation pilot, on Claude Opus 5.6 through a Claude subscription. Both replicates were valid (protocol §12). **M0 is closed** by protocol 0.9.0.
 
 **Decisions / dependencies:** No prior gate. Development-only feasibility precedes implementation. Before M0 closes, compare the planned small DSL with existing languages and record why implementing a bounded LibCST substrate is feasible for these RQs. Keep unsupported cases as outcomes; do not expand the grammar indefinitely to make every candidate fit.
@@ -447,9 +448,9 @@ Pyright starts as a verifier. Its documented JSON output contains diagnostics, n
 | M2 — Reuse demonstrated | **Evidence complete, renames only** | One unchanged rule handled all 7 labelled required sites in 3 real repositories ([results](../experiments/reuse/results.json)), and no old-name error is left in their tests. It does not make any of the three pass by itself. |
 | M3 — Constrained inference | **Evidence complete, PyJWT only** | 2 of 2 unedited `claude-opus-5-6` rules are valid, pass the fixture and match the manual rule (protocol §12). One easy migration and two samples: not a success rate. |
 | M4 — Verification reproducible | **Partial** | Three repositories pass twice with the wide rule alone, one of them picked because it was expected to; a fourth passes 104 of 113 tests ([protocol §22](../experiments/protocol.md)). The [live failure drills](../experiments/verification/drills.json) are done. Needs a person to confirm the [failure causes](../experiments/verification/failure_causes.md). |
-| M5 — Repair policy resolved | **Ready, needs approval** | Safety fixtures are frozen, the success rule is amended (protocol §5, rule 5) and the loop ran against the container harness with hand-written rules. No repair prompt has been sent to a model. A live run needs a person to [approve the evidence packet](../experiments/repair/README.md). |
+| M5 — Repair policy resolved | **Evidence complete, PyJWT only** | One live sweep selected a cap of 1 proposal, meaning no repair ([protocol §23](../experiments/protocol.md)). Both first proposals matched the best known rule, so the task could not tell budgets apart. A person has to decide what this means for arm D and RQ3. |
 | M6 — Dataset frozen | **Tooling only** | No repository is screened or admitted. A [candidate list](../experiments/screening/README.md) of 29 families is ready for screening. |
-| M7 — Baselines ready | **Tooling only** | Arms C, E and F [ran on the development repositories](../experiments/smoke/README.md) in the harness. A and B [work with the Claude client](../experiments/direct/README.md) against a stand-in for the API; a live run needs approval. D needs a repaired rule. |
+| M7 — Baselines ready | **Tooling only** | Arms C, E and F [ran on the development repositories](../experiments/smoke/README.md) in the harness. A and B [work with the Claude client](../experiments/direct/README.md) against a stand-in for the API; a live run needs approval. With a repair cap of 1, D equals C until a person decides otherwise. |
 | M8 — Held-out run | **Not started** | Needs M5–M7. |
 | M9 — Results | **Tooling only** | The report generator works; there are no results to report. |
 
@@ -487,7 +488,7 @@ An undeclared feasibility-only pilot is not a completed V1 study; a three-migrat
 
 1. **Close M4.** A person fills in the last column of [failure_causes.md](../experiments/verification/failure_causes.md).
 2. **Run Phase 6 screening** from the [candidate list](../experiments/screening/README.md) under protocol §§15–16, after §16 is reviewed and the task is chosen. None of the four development repositories was found by that procedure.
-3. **Run the M5 repair sweep**, after [approving the evidence packet](../experiments/repair/README.md).
+3. **Decide what a repair cap of 1 means** for arm D and RQ3 ([protocol §23](../experiments/protocol.md)): run a sweep on a harder migration, or drop the repair question.
 4. **Measure arms A and B** on a development repository, after the [three decisions listed here](../experiments/direct/README.md#before-a-live-run).
 
 ## Decision status after this documentation pass
@@ -499,7 +500,7 @@ An undeclared feasibility-only pilot is not a completed V1 study; a three-migrat
 - final count/splits (rules registered in protocol §§15–16; numbers await Phase 6 supply);
 - provider/model for Arms A/B and the SQLAlchemy/Pydantic pilots (same $0 constraint);
 - replicate counts beyond the PyJWT pilot's 2;
-- the numeric V1 repair cap (M5, by the rule in protocol §5);
+- whether to keep a repair arm (D) and RQ3 with a selected cap of 1 (protocol §23);
 - the M7 development-repository exemplar (policy in protocol §18);
 - DSL extensions for list-to-positional unwrapping and string-literal targeting (both unsupported in `molt.rule.v2`);
 - audit reviewer availability;
