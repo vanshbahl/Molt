@@ -5,11 +5,19 @@
     "all_project_model_usage_hard_ceiling_usd": 0.0,
     "pyjwt_pilot_hard_spend_ceiling_usd": 0.0,
     "label": "POLICY (hard project constraint)",
-    "basis": "Zero-monetary-cost constraint. Model calls are permitted only on a Gemini API key whose Google Cloud project has no billing account (Free Tier), asserted by the operator via --confirm-free-tier because the API does not expose billing status.",
-    "abort_policy": "If Free Tier status cannot be confirmed, if any request is billed, or if quota exhaustion would require upgrading, stop. Pause until quota resets; never upgrade, never switch to a paid provider without a protocol amendment.",
+    "basis": "Zero-monetary-cost constraint. Since protocol 0.8.0 model calls use the operator's existing claude.ai subscription with usage credits off, asserted via --confirm-usage-credits-off. The Gemini runner still requires a Free Tier key, asserted via --confirm-free-tier.",
+    "abort_policy": "If the zero-cost assertion cannot be made, if any request is billed, or if continuing would need paid usage, stop. Pause until the plan limit resets; never upgrade, never switch to a paid provider without a protocol amendment.",
     "sqlalchemy_pydantic_pilot_spend_ceilings": "Same $0.00 ceiling; their evidence packets and configs are not written yet."
   },
+  "claude_plan_ceilings": {
+    "model": "claude-opus-5-6",
+    "max_calls_per_run": 10,
+    "on_limit_warning": "stop before the next call; resume after the reset",
+    "basis": "experiments/claude_config.json; protocol.md sections 12-13",
+    "label": "POLICY"
+  },
   "free_tier_quota_ceilings": {
+    "status": "superseded by protocol 0.8.0; used only by the historical Gemini runner",
     "provider": "Google Gemini Developer API",
     "model": "gemini-3.5-flash",
     "max_requests_per_minute": 15,

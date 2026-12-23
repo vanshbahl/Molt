@@ -61,6 +61,9 @@ def _client(config: dict, args):
     from ..inference.client import GeminiClient
 
     model = json.loads((Path(args.root) / config["model_config"]).read_text(encoding="utf-8"))
+    if model.get("client") == "claude_code":
+        raise SystemExit("arms A and B are not available with the Claude Code client yet: it accepts user turns only "
+                         "(protocol section 9 leaves their model open)")
     return GeminiClient.from_env(model, env_file=args.env_file, free_tier_confirmed=args.confirm_free_tier)
 
 

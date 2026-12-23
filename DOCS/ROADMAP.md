@@ -234,7 +234,7 @@ Complete M7 development cost measurements before closing M6 when they affect aff
   - hardened pilot runner;
   - protocol v0.5.0 plus hash.
 - **Provisional (labelled):** the V1 repair cap of 3, which M5 selects by the registered rule and M7/M8 freezes; screening ceilings; Free Tier rate figures.
-- **Blocked:** the measured PyJWT generation pilot. Billing status of a Gemini key cannot be observed through the API, so the runner requires `--confirm-free-tier` from the operator. Until that run exists, cost/token figures are projections and **M0 is not closed**.
+- **Open:** the measured PyJWT generation pilot. Since protocol 0.8.0 it uses Claude Opus 5.6 through a Claude subscription. Until that run exists, cost/token figures are projections and **M0 is not closed**.
 
 **Decisions / dependencies:** No prior gate. Development-only feasibility precedes implementation. Before M0 closes, compare the planned small DSL with existing languages and record why implementing a bounded LibCST substrate is feasible for these RQs. Keep unsupported cases as outcomes; do not expand the grammar indefinitely to make every candidate fit.
 
@@ -442,7 +442,7 @@ Pyright starts as a verifier. Its documented JSON output contains diagnostics, n
 
 | Gate | Status (2026-12-23) | What is missing |
 | --- | --- | --- |
-| M0 — Methodology | **Open** | The measured pilot on the pinned model. The one run got HTTP 503 on every request, and Free Tier status is unconfirmed. |
+| M0 — Methodology | **Open** | The measured pilot on the pinned model, `claude-opus-5-6` since protocol 0.8.0. It has not been run. |
 | M1 — Manual rule reliable | **Evidence complete** | — ([fixture matrix](../tests/test_fixture_matrix.py), [ENGINE.md](ENGINE.md)) |
 | M2 — Reuse demonstrated | **Partial** | One unchanged rule handled all 7 labelled required sites in 3 real repositories ([results](../experiments/reuse/results.json)). No test suite was run, and all 7 sites are exception renames. |
 | M3 — Constrained inference | **Partial** | One recorded, unedited `gemini-3.7-flash` response validates and migrates a synthetic fixture. The pinned model has produced no output. |
@@ -485,7 +485,7 @@ An undeclared feasibility-only pilot is not a completed V1 study; a three-migrat
 
 ## Immediate next work
 
-1. **Close M0.** Confirm in Google AI Studio that the Gemini key's project has no billing account. Then run `.venv/bin/python experiments/run_pyjwt_pilot.py --env-file .env --confirm-free-tier` and record the measurements in a dated protocol amendment.
+1. **Close M0.** Sign Claude Code in with the Claude subscription, then run `.venv/bin/python experiments/run_claude_pilot.py --confirm-usage-credits-off` and record the measurements in a dated protocol amendment.
 2. **Close M4, then M2.** Get Docker running, then run `python -m molt.verification reproduce` for the three manifests in `benchmarks/pyjwt-1-to-2/manifests/`. Expect `drf-jwt` and `graphql-jwt` to fail on PyJWT 2.x even after the rule, because of labelled breaks outside the bounded task. Decide by amendment whether to widen the task or choose other repositories.
 3. **Run Phase 6 screening** under protocol §§15–16. The three development repositories were not found by that procedure.
 4. **Run the M5 repair sweep**, after authoring and freezing its PyJWT safety fixtures.

@@ -1,0 +1,25 @@
+{
+  "$comment": "Active pinned model for rule generation (protocol.md section 10, v0.8.0). Replaces pilot_config.json, which is kept for the historical Gemini runs.",
+  "decided_at": "2026-12-23",
+  "client": "claude_code",
+  "provider": "Anthropic Claude through the Claude Code CLI (claude.ai subscription)",
+  "executable": "claude",
+  "min_cli_version": "2.1.354",
+  "min_cli_version_source": "https://code.claude.com/docs/en/model-config.md (checked 2026-12-23): Claude Code v2.1.354 or later for Opus 5.6",
+  "model_id": "claude-opus-5-6",
+  "request_parameters": {
+    "effort": "low",
+    "effort_rationale": "Operator decision: keep usage inside a Claude Pro plan. It also matches the low thinking level pinned for Gemini.",
+    "max_output_tokens": 8192,
+    "temperature": null,
+    "temperature_note": "The CLI has no temperature or seed setting, so replicates measure real sampling variation."
+  },
+  "limits": {
+    "max_calls_per_run": 10,
+    "max_transport_retries_per_call": 2,
+    "call_timeout_seconds": 300,
+    "plan_limit_policy": "Stop before the next call as soon as the CLI reports that a plan limit is near or reached. Resume after the reset; never buy usage."
+  },
+  "generation_replicates_pyjwt_pilot": 2,
+  "repair_proposal_sweep": [1, 2, 3, 5]
+}

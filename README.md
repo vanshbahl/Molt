@@ -93,14 +93,18 @@ Pilot repair budgets include **1, 2, 3, and 5 total proposals**, counting the in
 - Numeric expansion, split, audit and stop policies, plus the direct-exemplar design. Every number is labelled empirical, policy or provisional.
 - A hardened pilot runner.
 
-The protocol is registered at v0.7.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
+The protocol is registered at v0.8.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
 
 The V1 repair cap of 3 is a **provisional** default. The M5 development sweep selects the real value by a registered rule.
 
-**The remaining blocker** is the measured PyJWT generation pilot on Gemini `gemini-3.5-flash` (amended from `gemini-3.7-flash` in protocol v0.6.0). The API cannot show whether a key's project has billing enabled, and the zero-cost constraint forbids risking a paid call. The pilot therefore runs only when the operator confirms Free Tier status:
+**The next step** is the measured PyJWT generation pilot on Claude Opus 5.6 (`claude-opus-5-6`, low effort), which replaced Gemini in protocol v0.8.0. It runs through the Claude Code CLI on a Claude subscription, not an API key. It needs Claude Code 2.1.354 or later, a sign-in with `claude auth login`, and usage credits turned off so that it cannot cost money:
 
 ```bash
-.venv/bin/python experiments/run_pyjwt_pilot.py --env-file .env --confirm-free-tier
+.venv/bin/python experiments/run_claude_pilot.py --check
+```
+
+```bash
+.venv/bin/python experiments/run_claude_pilot.py --confirm-usage-credits-off
 ```
 
 The cost figures in [experiments/pilot_estimate.json](experiments/pilot_estimate.json) are projections until that run exists.

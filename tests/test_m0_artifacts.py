@@ -256,11 +256,11 @@ class TestProtocolDocConsistency(unittest.TestCase):
         self.text = (EXPERIMENTS / "protocol.md").read_text(encoding="utf-8")
 
     def test_protocol_version_bumped_and_dated(self):
-        self.assertIn("Version 0.7.0 — dated 2026-12-23", self.text)
-        self.assertIn("**0.7.0 (2026-12-23):**", self.text)
+        self.assertIn("Version 0.8.0 — dated 2026-12-23", self.text)
+        self.assertIn("**0.8.0 (2026-12-23):**", self.text)
 
     def test_protocol_names_the_chosen_model(self):
-        self.assertIn(load_json("experiments/pilot_config.json")["model_id"], self.text)
+        self.assertIn(load_json("experiments/claude_config.json")["model_id"], self.text)
 
     def test_protocol_does_not_claim_empirical_repair_cap(self):
         self.assertIn("PROVISIONAL default, not an empirically selected value", self.text)

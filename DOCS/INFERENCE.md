@@ -9,12 +9,13 @@
 | Classification, rule compilation, engine application | The one **real** recorded response (`gemini-3.7-flash`, run `20260923T185440Z-b6681d`), unedited, on a copy of the synthetic fixture `tests/fixtures/pyjwt_repo`. The fixture's own tests then pass under PyJWT 2.10.1. |
 | `ReplayClient` | All recorded run files, including their 503 failures |
 | `GeminiClient` | **Fake transport only.** This class has never contacted the Gemini API. The recorded response came from `experiments/run_pyjwt_pilot.py`, whose request body it reproduces (tested). |
+| `ClaudeCodeClient` | **Scripted CLI, plus one signed-out run of the real CLI** that confirmed the flags and event format. No model has answered through it. |
 | Malformed, refused, truncated, invalid and usage-free responses | **Synthetic test recordings only.** No real response of these kinds has been observed. |
 | Prompts with repair feedback | **Never sent to a model.** Every multi-proposal trajectory in the tests uses scripted responses. |
 | Repair controller | Scripted responses, synthetic repositories and a fake verifier; one single-proposal trajectory replays the real response with a host verifier whose old-version baseline is scripted. It has not been run against the container harness. |
 | Budget sweep | Synthetic trajectories only. **No repair budget has been selected.** The V1 cap of 3 is still the provisional default in `experiments/ceilings.json`. |
 
-What this supports: one real response expresses a valid bundle that migrates a synthetic fixture. It does not support any claim about generation success rates, repair benefit, or behaviour on real repositories. Live calls stay blocked until an operator confirms that the key's project is on the Free Tier (protocol §12).
+What this supports: one real response expresses a valid bundle that migrates a synthetic fixture. It does not support any claim about generation success rates, repair benefit, or behaviour on real repositories. Live calls stay blocked until an operator asserts that they cost nothing (protocol §12).
 
 ## Inference
 
@@ -26,7 +27,8 @@ evidence packet ─► prompts ─► client.generate ─► raw response saved 
 | --- | --- |
 | `evidence.py` | Versioned packets with hashes and a stable prefix; the development-only guard |
 | `prompts.py` | System prompt, initial turn, repair turn, prompt hashes |
-| `client.py` | `GeminiClient` (gated, live) and `ReplayClient` (offline) |
+| `claude_code.py` | `ClaudeCodeClient`: the pinned model, through the Claude Code CLI and a Claude subscription |
+| `client.py` | `GeminiClient` (gated, live, superseded) and `ReplayClient` (offline) |
 | `usage.py` | Append-only JSONL ledger and token totals |
 | `generate.py` | `propose()`: one request, retained and classified |
 
@@ -43,7 +45,9 @@ proposal = propose(client, SYSTEM_PROMPT, initial_turns(packet), purpose="replay
 
 **Held-out guard.** `require_development` refuses any record whose `partition` is not exactly `development`, including a missing label and nested records. Manifests, examples, saved packets, safety fixtures, feedback and trajectories all pass through it; examples and fixtures have no default label. It also refuses paths with a `held_out` component. It checks labels. It cannot detect held-out data that was mislabelled.
 
-**Live gates.** `GeminiClient` rechecks these before every HTTP request, retries included: `MOLT_NO_NETWORK` unset, a well-formed key passed or present in the environment (or in an env file named explicitly), the operator's Free Tier assertion, and the configured daily ceiling. The ceiling counts only this client object's requests. If a gate closes between attempts, the retries stop and the attempts already made are returned. It retries transport errors, 429 and 5xx at most twice. Other HTTP errors are never retried, and redirects are not followed, because urllib would send the key to the new address. Requests are spaced by the configured per-minute quota.
+**Claude client.** `ClaudeCodeClient` starts a new `claude -p` process per call, in an empty directory, with tools, settings, MCP servers and saved sessions disabled. It passes a short list of environment variables, so an API key in the shell cannot reach the CLI, and it refuses any sign-in other than claude.ai. It also refuses an old CLI, a call without the usage-credits assertion, and any call after a plan-limit warning. An answer from another model, or from a CLI that had tools or an API key, is an error. It accepts user turns only, so arms A and B cannot use it yet.
+
+**Gemini gates.** `GeminiClient` rechecks these before every HTTP request, retries included: `MOLT_NO_NETWORK` unset, a well-formed key passed or present in the environment (or in an env file named explicitly), the operator's Free Tier assertion, and the configured daily ceiling. The ceiling counts only this client object's requests. If a gate closes between attempts, the retries stop and the attempts already made are returned. It retries transport errors, 429 and 5xx at most twice. Other HTTP errors are never retried, and redirects are not followed, because urllib would send the key to the new address. Requests are spaced by the configured per-minute quota.
 
 **Key handling.** A key may contain only letters, digits, `.`, `_` and `-`; anything else is refused without showing the value. The key is removed from errors and response bodies before they are shortened or stored.
 
@@ -55,7 +59,7 @@ proposal = propose(client, SYSTEM_PROMPT, initial_turns(packet), purpose="replay
 | --- | --- | --- |
 | `transport_failure` | No usable model output | No; the requests are still counted |
 | `refused` | The provider blocked the prompt or response | Yes |
-| `truncated` | `MAX_TOKENS`, even if the text happens to parse | Yes |
+| `truncated` | The output limit was reached, even if the text happens to parse | Yes |
 | `malformed_json` | Not exactly one JSON document, or empty | Yes |
 | `schema_invalid` | Fails the JSON Schema; codes separate `unknown_operation` and `unsupported_schema_version` | Yes |
 | `semantic_invalid` | Fails the cross-field rules | Yes |

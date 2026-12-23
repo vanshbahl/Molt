@@ -2,8 +2,8 @@
 
 One line per proposal request, successful or not. Token counts the provider
 did not report stay ``null``; they are never replaced by 0 or an estimate.
-Monetary cost is ``null`` unless the operator asserted the Free Tier for a live
-call, in which case it is 0.0 labelled as an assertion, not a measurement.
+Monetary cost is ``null`` unless the operator asserted that a live call costs nothing
+(Gemini Free Tier, or a Claude plan with usage credits off), in which case it is 0.0 labelled as an assertion, not a measurement.
 """
 
 from __future__ import annotations
@@ -23,16 +23,20 @@ class LedgerError(ValueError):
     """A ledger line or a new entry is not a valid usage entry."""
 
 
-def cost_record(source: str, free_tier_confirmed: bool) -> dict:
+FREE_TIER_BASIS = "operator_assertion: Free Tier project without billing; not a measurement"
+
+
+def cost_record(source: str, free_tier_confirmed: bool, basis: str = FREE_TIER_BASIS) -> dict:
     if source != LIVE:
         return {"cost_usd": None, "cost_basis": "not_applicable: no API request was made (replayed or fake response)"}
     if free_tier_confirmed:
-        return {"cost_usd": 0.0, "cost_basis": "operator_assertion: Free Tier project without billing; not a measurement"}
+        return {"cost_usd": 0.0, "cost_basis": basis}
     return {"cost_usd": None, "cost_basis": "unknown: the key's billing tier is not observable"}
 
 
 def make_entry(response: dict, *, purpose: str, outcome: str, model_requested: Optional[str],
-               free_tier_confirmed: bool, context: Optional[dict] = None) -> dict:
+               free_tier_confirmed: bool, context: Optional[dict] = None,
+               zero_cost_basis: str = FREE_TIER_BASIS) -> dict:
     """Build a ledger entry from a client result."""
     source = response.get("source", "unspecified")
     usage = response.get("usage") or {}
@@ -50,7 +54,7 @@ def make_entry(response: dict, *, purpose: str, outcome: str, model_requested: O
         "attempts": attempts,
         "latency_ms": response.get("latency_ms"),
         "usage": {k: usage.get(k) for k in USAGE_FIELDS},
-        **cost_record(source, free_tier_confirmed),
+        **cost_record(source, free_tier_confirmed, zero_cost_basis),
     }
 
 
@@ -64,7 +68,7 @@ def _check(entry: dict) -> None:
         if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
             raise LedgerError(f"usage.{key} must be a non-negative integer or null, got {value!r}")
     if entry.get("cost_usd") is not None and not str(entry.get("cost_basis", "")).startswith("operator_assertion"):
-        raise LedgerError("cost_usd must be null unless the Free Tier was asserted")
+        raise LedgerError("cost_usd must be null unless the operator asserted that calls cost nothing")
 
 
 class UsageLedger:

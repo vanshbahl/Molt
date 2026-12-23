@@ -1,6 +1,6 @@
 # Molt experiment protocol
 
-**Version 0.7.0 — dated 2026-12-23.** 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
+**Version 0.8.0 — dated 2026-12-23.** 0.8.0 changes the pinned model and provider to Claude Opus 5.6 (§10) before any of its output was observed. 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
 
 - replaces the non-executable v1 rule schema with `molt.rule.v2`;
 - relabels the V1 repair cap as a **provisional policy default**, not an empirically selected value;
@@ -104,11 +104,11 @@ The tie-breaking and ordering policy of 0.1.0 is unchanged. Numeric screening, a
 
 [pilot_estimate.json](pilot_estimate.json) records exact counts of the real request content (packet v0.2.0 + schema) and heuristic token ranges. It contains **no** observed tokens, latency or cost.
 
-Monetary cost is not observable through the Gemini API. The expected charge is $0.00 only on a key whose project has no billing account. Measured values exist only in `measured_runs/` after §12 runs.
+That projection was computed for the Gemini request. The Claude request has the same system prompt and user content, plus whatever the CLI adds (§10). Neither provider reports the actual charge: it is expected to be $0.00 only under the operator assertion in §12. Measured values exist only in `measured_runs/` after §12 runs.
 
 | Component | Status |
 | --- | --- |
-| Arm C initial proposals (PyJWT, 2 replicates) | Token **projection**; expected $0.00 under a confirmed Free Tier |
+| Arm C initial proposals (PyJWT, 2 replicates) | Token **projection**; expected $0.00 under the §12 operator assertion |
 | Repair sweep (M5) | Not run in M0 |
 | Direct arms A/B | Not estimated (needs admitted repositories) |
 | Verification compute | Local; measured per engine run (`verification.duration_s`) |
@@ -118,7 +118,7 @@ Monetary cost is not observable through the Gemini API. The expected charge is $
 
 ## 9. Explicitly unresolved (carried forward)
 
-- Model/provider for Arms A/B and for the SQLAlchemy/Pydantic pilots (same $0 constraint applies).
+- Model/provider for Arms A/B and for the SQLAlchemy/Pydantic pilots (same $0 constraint applies). The Claude client accepts user turns only, so it cannot run the A/B conversation loop yet. Whether that loop fits a Claude Pro plan is decided from measured pilot usage.
 - Replicate counts beyond the PyJWT pilot's 2.
 - The numeric V1 repair cap (§5; M5).
 - DSL capability questions from 0.1.0:
@@ -131,7 +131,21 @@ Monetary cost is not observable through the Gemini API. The expected charge is $
 
 ## 10. Model/provider for the PyJWT pilot — **RESOLVED**
 
-**Google Gemini Developer API, `gemini-3.5-flash`** (amended in 0.6.0 from `gemini-3.7-flash`), called via `generateContent` with `x-goog-api-key` from `GEMINI_API_KEY`. The official pricing page lists the model with a Free Tier (checked 2026-09-24).
+**Claude Opus 5.6, `claude-opus-5-6`, at `low` effort, through the Claude Code CLI** signed in with the operator's claude.ai Pro subscription (amended in 0.8.0). The configuration is [claude_config.json](claude_config.json).
+
+- **Reason for the change.** The operator chose to stop using Gemini, whose pinned model had produced no output (§12), and has no API credits. Low effort is the operator's choice, to keep usage inside the plan. No Opus 5.6 output for this task had been observed when this was registered.
+- **Isolation.** Each call is a new process in an empty directory, with no tools, settings, project files, MCP servers or saved session. The prompt is the same system prompt and user content as before.
+- **Fixed settings.** `maxOutputTokens` 8192 and at most 2 transport retries inside the CLI. The CLI version is recorded, and trajectories with different versions are not pooled.
+
+Limits of this choice, to be stated with any result:
+
+- The CLI has no temperature or seed setting. Replicates therefore show real sampling variation, not near-deterministic repeats.
+- The CLI may add its own context to a request. Its text is not visible to Molt; only the token counts show it.
+- There is no JSON response mode. A reply that is not one JSON document is a used, malformed proposal.
+- The model may already know the PyJWT 1 to 2 migration from training. This was equally possible for Gemini.
+- Claude, used as a coding assistant, also wrote much of Molt's tooling. The fresh calls cannot see that work, but the model under test and the tool that scores it are not independent.
+
+**Superseded (kept for the historical runs).** Google Gemini Developer API, `gemini-3.5-flash` (amended in 0.6.0 from `gemini-3.7-flash`), called via `generateContent` with `x-goog-api-key` from `GEMINI_API_KEY`. The official pricing page lists the model with a Free Tier (checked 2026-09-24).
 
 - A key inherits its project's billing status, which the API does not expose ([billing docs](https://ai.google.dev/gemini-api/docs/billing)). Hence the operator gate in §12.
 - Free Tier inputs and outputs may be used by Google to improve products. That is acceptable only because every input is public open-source material.
@@ -151,13 +165,28 @@ Packet v0.2.0 changed only the output-format section (targeting `molt.rule.v2`) 
 
 ---
 
-## 12. Pilot execution status — **IN PROGRESS (model availability)**
+## 12. Pilot execution status — **IN PROGRESS (Claude pilot not yet run)**
+
+**Current pilot (0.8.0).** [run_claude_pilot.py](run_claude_pilot.py) sends the two registered replicates only when **all** of these hold:
+
+- `MOLT_NO_NETWORK` is unset;
+- Claude Code is 2.1.354 or later and signed in with a claude.ai subscription; API keys are never passed to it;
+- `--confirm-usage-credits-off` is given: past the plan limit, usage credits cost money, and Molt cannot see whether they are on;
+- no earlier call in the run reported that a plan limit is near or reached.
+
+```bash
+.venv/bin/python experiments/run_claude_pilot.py --confirm-usage-credits-off
+```
+
+It writes one read-only summary, the raw responses and a usage ledger to `measured_runs/`. Cost is recorded as `0.0` labelled `operator_assertion`. The CLI's list-price equivalent is kept in the raw response and is not a charge.
+
+**Gemini history (superseded).**
 
 Runs under `gemini-3.7-flash` (0.5.0): `20260923T185135Z-a258e9` and `20260923T191821Z-27f88d` got HTTP 503 on all requests. `20260923T185440Z-b6681d` produced 1 schema- and semantically-valid replicate (4,712 input / 525 output tokens, 10.3 s; applied unedited to the fixture repo it gave PASS; it omitted the optional `algorithms` abstention). The other replicate in that run failed with 503s. That replicate is retained as `gemini-3.7-flash` evidence. It is not pooled with replicates from the amended model.
 
-The first `gemini-3.5-flash` run, `20260923T192223Z-24aaf7`, also got HTTP 503 on all 6 requests. **No output from the currently pinned model has been observed.** On 2026-12-23 the operator could not confirm that the key's project is still on the Free Tier, so no further request was made (§13).
+The first `gemini-3.5-flash` run, `20260923T192223Z-24aaf7`, also got HTTP 503 on all 6 requests. **No output from `gemini-3.5-flash` was ever observed.** On 2026-12-23 the operator could not confirm that the key's project is still on the Free Tier, so no further request was made (§13).
 
-Original 0.5.0 gate description:
+Original 0.5.0 gate description, for the Gemini runner only:
 
 [run_pyjwt_pilot.py](run_pyjwt_pilot.py) contacts the API only when **all** of these hold:
 
@@ -175,13 +204,13 @@ The runner then:
 
 Cost is recorded as `null` (unknown) unless Free Tier was asserted. With the assertion it is recorded as `0.0` labelled `operator_assertion`.
 
-From this repository, a key's billing status cannot be established. The pilot has therefore **not** been run. The single remaining command is:
+From this repository, a key's billing status cannot be established. The Gemini pilot was therefore not completed. Its command was:
 
 ```bash
 .venv/bin/python experiments/run_pyjwt_pilot.py --env-file .env --confirm-free-tier
 ```
 
-Run it only after confirming in Google AI Studio that the key's project is on the Free Tier (no billing account linked).
+It is no longer part of the plan.
 
 ---
 
@@ -195,8 +224,10 @@ Full values are in [ceilings.json](ceilings.json).
 | PyJWT pilot generation replicates | 2 | POLICY |
 | Repair sweep | 1, 2, 3, 5 | POLICY |
 | V1 repair cap | 3 | **PROVISIONAL** (selected at M5 by §5 rule) |
-| Transport retries | 2 (429/5xx/transport only), 60 s timeout | POLICY |
-| Free Tier rate figures used for request spacing | 15 RPM / 1500 RPD | PROVISIONAL (unverified) |
+| Transport retries | 2 (429/5xx/transport only); 60 s timeout for Gemini | POLICY |
+| Claude calls per run | 10 (the pilot uses 2), 300 s timeout | POLICY |
+| Claude plan usage | stop at the first limit warning; resume after the reset; never buy usage | POLICY |
+| Gemini Free Tier rate figures (superseded) | 15 RPM / 1500 RPD | PROVISIONAL (unverified) |
 | Screening per migration | 20 repositories / 4 person-hours | PROVISIONAL |
 | Screening total | 60 person-hours | PROVISIONAL |
 
@@ -239,7 +270,7 @@ Typographical corrections are noted in commit history only.
 **Add the next migration** in the registered order only if **all** hold:
 
 - (a) it meets the admission floor within its ceiling;
-- (b) its projected all-arm, all-replicate model requests fit within **80%** of the Free Tier daily request quota × a **5-day** execution window. The other 20% is the reserve. Money is never a lever;
+- (b) its projected all-arm, all-replicate model usage fits within **80%** of one weekly limit of the operator's Claude plan, projected from measured pilot usage. The other 20% is the reserve. Money is never a lever;
 - (c) it adds a tier or ambiguity role not already covered, or at least one additional required Tier 2 site class;
 - (d) its oracle meets the minimum criteria.
 
@@ -248,7 +279,7 @@ Typographical corrections are noted in commit history only.
 - 6 migrations;
 - two consecutive candidates in the order fail (a) or (d);
 - the 60 person-hour total screening ceiling;
-- Free Tier capacity exhausted, which means pause, never pay.
+- plan capacity exhausted, which means pause, never pay.
 
 If fewer than 3 migrations meet the floor, the result is reported as a feasibility pilot, not V1. Every reduction is recorded **before** held-out outcomes are inspected.
 
@@ -333,7 +364,7 @@ The pilot row was updated on 2026-12-23.
 | 6–8 candidate scorecards | DONE | [CANDIDATES.md](../DOCS/CANDIDATES.md), [candidates.json](candidates.json) (8) |
 | Pilot feasibility evidence, reproducible | DONE (probe-level; no admitted repositories yet) | [probes/](probes/), [probe_run_20260923.json](probes/results/probe_run_20260923.json) |
 | Pilot cost estimate | DONE as projection | [pilot_estimate.json](pilot_estimate.json) |
-| **Measured pilot generation (2 replicates)** | **IN PROGRESS**: 1 valid `gemini-3.7-flash` replicate; model amended to `gemini-3.5-flash` after 503s; 0 of 2 replicates from the pinned model | §12; runner tests in `tests/test_pilot_runner.py` |
+| **Measured pilot generation (2 replicates)** | **IN PROGRESS**: 1 valid `gemini-3.7-flash` replicate; 0 of 2 replicates from the pinned `claude-opus-5-6` | §12; `tests/test_inference_claude_code.py`, `tests/test_pilot_runner.py` |
 | Final RQs/hypotheses + practical-threshold policy | DONE | §1 |
 | Direct exemplar design | DONE (policy; interim PyJWT exemplar) | §18 |
 | Caching policy | DONE | §6 |
@@ -389,3 +420,8 @@ Limits of this evidence:
   - Recorded pilot run `20260923T192223Z-24aaf7` (all 503) and the unconfirmed Free Tier status (§12).
   - Clarified verified success, ineligible replicates, unselectable budgets and transport failures for the M5 rule (§5), and forced-development and overlap handling for the split (§16). None of these had been applied to data.
   - Recorded static reuse evidence for three development repositories and its limits, the untested container harness, and the `change_import` implementation (§20).
+- **0.8.0 (2026-12-23):** Pinned model `gemini-3.5-flash` → `claude-opus-5-6` at low effort, through the Claude Code CLI on a claude.ai Pro subscription (§10). Operator decision. No Opus 5.6 output for this task had been observed.
+  - New runner, gates and operator assertion (§12); new call and plan-usage ceilings (§13).
+  - The expansion rule's capacity test now uses the plan's weekly limit instead of the Gemini Free Tier quota (§15 b).
+  - The Gemini replicate stays on record under its own model name and is not pooled.
+  - The $0 constraint, evidence packet, prompts, replicate count and all other rules are unchanged.

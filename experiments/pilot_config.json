@@ -4,6 +4,7 @@
   "decided_at": "2026-09-10",
   "amendment_note": "2026-09-10: claude-haiku-4-5-20251001 -> gemini-3.7-flash (zero-cost constraint). 2026-09-24: max_output_tokens 1024 -> 8192 and thinking_config added, because Gemini 3.x thinking tokens count toward maxOutputTokens and a 1024 cap risked empty/truncated output; evidence packet v0.2.0 targets molt.rule.v2. No model output had been observed before either amendment. 2026-09-24 (protocol v0.6.0): gemini-3.7-flash -> gemini-3.5-flash after persistent HTTP 503 'high demand' (17 of 18 requests across 3 runs). The single valid gemini-3.7-flash replicate is retained as separate evidence and not pooled.",
   "scope": "PyJWT 1->2 bounded task only. SQLAlchemy and Pydantic pilot generation configs are not decided by this pass.",
+  "superseded_by": "experiments/claude_config.json (protocol 0.8.0); kept for the historical Gemini runs",
   "provider": "Google Gemini Developer API",
   "credential_env": "GEMINI_API_KEY",
   "api": "Google Generative Language API (https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent), x-goog-api-key authentication",

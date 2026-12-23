@@ -23,7 +23,7 @@ from ..schema import Issue, parse_rule, rule_sha256, semantic_errors, structural
 from .client import LIVE, MAX_JSON_DEPTH, NoRequestMade, nested_deeper_than
 from .evidence import sha256_text
 from .prompts import prompt_hashes
-from .usage import UsageLedger, make_entry
+from .usage import FREE_TIER_BASIS, UsageLedger, make_entry
 
 PROPOSAL_SCHEMA = "molt.proposal.v1"
 RAW_SCHEMA = "molt.raw_response.v1"
@@ -234,6 +234,7 @@ def propose(client, system: str, turns: list, *, purpose: str, context: Optional
             ledger.append(make_entry(
                 response, purpose=purpose, outcome=outcome, model_requested=getattr(client, "model_requested", None),
                 free_tier_confirmed=getattr(client, "free_tier_confirmed", False) is True,
+                zero_cost_basis=getattr(client, "zero_cost_basis", FREE_TIER_BASIS),
                 context={**context, "proposal_id": proposal_id, "prompt_sha256": prompt["prompt_sha256"]}))
 
     text = response.get("text") or ""
