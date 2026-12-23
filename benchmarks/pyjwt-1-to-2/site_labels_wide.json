@@ -1,0 +1,59 @@
+{
+  "$comment": "Labels for the wide rule (rule_wide.json), written before that rule or its engine operations existed, from reading every PyJWT call in the three repositories. Not blind: container results for the bounded rule and hand-written reference patches had been seen. One entry per logical site, as in site_labels.json. unaffected_calls was added later, after a review of the rule; it lists the remaining PyJWT-looking calls so that none can be missed silently.",
+  "schema": "molt.site_labels.v1",
+  "migration_id": "pyjwt-1-to-2",
+  "labelled_at": "2026-12-23",
+  "labeller": "single reviewer (Claude Code); no second reviewer",
+  "repositories": {
+    "drf-jwt": {
+      "in_scope": [
+        {"file": "src/rest_framework_jwt/authentication.py", "line": 73, "site_class": "exception_rename", "expected": "changed"},
+        {"file": "src/rest_framework_jwt/utils.py", "line": 208, "site_class": "exception_rename", "expected": "changed"},
+        {"file": "src/rest_framework_jwt/utils.py", "line": 129, "site_class": "encode_result_decoded", "expected": "changed"},
+        {"file": "src/rest_framework_jwt/utils.py", "line": 152, "site_class": "verify_flag", "expected": "changed"},
+        {"file": "src/rest_framework_jwt/utils.py", "line": 177, "site_class": "verify_flag", "expected": "changed"},
+        {"file": "src/rest_framework_jwt/blacklist/permissions.py", "line": 21, "site_class": "verify_flag", "expected": "changed"}
+      ],
+      "human_decision": [
+        {"file": "src/rest_framework_jwt/blacklist/migrations/0002_add_token_id.py", "line": 14, "site_class": "missing_algorithms", "expected": "abstained"}
+      ],
+      "unaffected_calls": [],
+      "out_of_scope_breaks": []
+    },
+    "graphql-jwt": {
+      "in_scope": [
+        {"file": "graphql_jwt/utils.py", "line": 88, "site_class": "exception_rename", "expected": "changed"},
+        {"file": "graphql_jwt/utils.py", "line": 38, "site_class": "encode_result_decoded", "expected": "changed"},
+        {"file": "graphql_jwt/utils.py", "line": 46, "site_class": "verify_flag", "expected": "changed"}
+      ],
+      "human_decision": [],
+      "unaffected_calls": [],
+      "out_of_scope_breaks": [
+        {"file": "graphql_jwt/utils.py", "line": 22, "why": "encode() in 1.x replaced datetime claims in the caller's dict with integers; 2.10.1 encodes a copy, so exp stays a datetime and later JSON output fails (added after the 2026-12-23 container run, which exposed it)"}
+      ]
+    },
+    "social-core": {
+      "in_scope": [
+        {"file": "social_core/backends/azuread.py", "line": 3, "site_class": "exception_rename", "expected": "changed"},
+        {"file": "social_core/backends/azuread_b2c.py", "line": 34, "site_class": "exception_rename", "expected": "changed"},
+        {"file": "social_core/backends/azuread_tenant.py", "line": 6, "site_class": "exception_rename", "expected": "changed"},
+        {"file": "social_core/backends/microsoft.py", "line": 3, "site_class": "exception_rename", "expected": "changed"},
+        {"file": "social_core/backends/azuread.py", "line": 86, "site_class": "verify_flag", "expected": "changed"}
+      ],
+      "human_decision": [
+        {"file": "social_core/backends/apple.py", "line": 124, "site_class": "missing_algorithms", "expected": "abstained"}
+      ],
+      "unaffected_calls": [
+        {"file": "social_core/backends/exacttarget.py", "line": 64, "why": "algorithms= given, no verify flag"},
+        {"file": "social_core/backends/mediawiki.py", "line": 126, "why": "algorithms= given, no verify flag"},
+        {"file": "social_core/backends/open_id_connect.py", "line": 169, "why": "jose, not PyJWT"},
+        {"file": "social_core/backends/azuread_b2c.py", "line": 188, "why": "algorithms= given, no verify flag"},
+        {"file": "social_core/backends/keycloak.py", "line": 116, "why": "algorithms= given, no verify flag"},
+        {"file": "social_core/backends/azuread_tenant.py", "line": 111, "why": "algorithms= given, no verify flag"},
+        {"file": "social_core/backends/apple.py", "line": 91, "why": "encode() result is returned as is and posted; str and bytes are sent alike"},
+        {"file": "social_core/backends/auth0.py", "line": 40, "why": "jose, not PyJWT"}
+      ],
+      "out_of_scope_breaks": []
+    }
+  }
+}

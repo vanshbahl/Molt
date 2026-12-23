@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Run the three development repositories' own tests in containers (M4 evidence).
 
-Each repository goes through `reproduce` with two patches:
+Each repository goes through `reproduce` with three patches:
 
 - rule:      what the unchanged manual rule produced (the `diff` in ../reuse/results.json);
+- wide:      what the unchanged wide rule produced (../reuse/results_wide.json);
 - reference: benchmarks/pyjwt-1-to-2/reference_patches/, the rule's patch completed by hand.
 
 Repository code runs only inside the harness's containers. Needs Docker and a
@@ -29,14 +30,14 @@ from molt.verification import DockerBackend, GitSource, Verifier  # noqa: E402
 from molt.verification.runner import reproduce  # noqa: E402
 
 BENCH = ROOT / "benchmarks" / "pyjwt-1-to-2"
-REUSE = ROOT / "experiments" / "reuse" / "results.json"
+REUSE = ROOT / "experiments" / "reuse"
 RESULTS = Path(__file__).resolve().parent / "results.json"
 STAGES = ("old_baseline", "unmodified_target", "patched_target")
 ERROR_LINE = re.compile(r"^E\s+([\w.]+(?:Error|Exception|Signature)\w*: .*)$")
 
 
-def rule_patches() -> dict:
-    return {r["repo_id"]: r["diff"] for r in json.loads(REUSE.read_text())["repositories"]}
+def rule_patches(results: str) -> dict:
+    return {r["repo_id"]: r["diff"] for r in json.loads((REUSE / results).read_text())["repositories"]}
 
 
 def error_lines(record: dict) -> dict:
@@ -89,9 +90,10 @@ def main() -> int:
     if args.artifact_dir.resolve().is_relative_to(ROOT):
         parser.error("--artifact-dir must be outside this repository")
     jobs = []
-    for repo_id, diff in sorted(rule_patches().items()):
+    wide = rule_patches("results_wide.json")
+    for repo_id, diff in sorted(rule_patches("results.json").items()):
         reference = (BENCH / "reference_patches" / f"{repo_id}.patch").read_bytes().decode()
-        jobs += [(repo_id, "rule", diff, args), (repo_id, "reference", reference, args)]
+        jobs += [(repo_id, "rule", diff, args), (repo_id, "wide", wide[repo_id], args), (repo_id, "reference", reference, args)]
     with ThreadPoolExecutor(args.workers) as pool:
         runs = list(pool.map(run, jobs))
     RESULTS.write_text(json.dumps({"schema": "molt.container_evidence.v1", "migration_id": "pyjwt-1-to-2", "runs": runs}, indent=2) + "\n")

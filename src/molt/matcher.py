@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Optional, Union
+from typing import Callable, Optional, Union
 
 import libcst as cst
 from libcst.helpers import get_full_name_for_node
@@ -27,7 +27,9 @@ from libcst.metadata import (
     ComprehensionScope,
     ExpressionContext,
     ExpressionContextProvider,
+    FunctionScope,
     GlobalScope,
+    ImportAssignment,
     MetadataWrapper,
     ParentNodeProvider,
     PositionProvider,
@@ -38,9 +40,29 @@ from libcst.metadata import (
 )
 from libcst.metadata.scope_provider import AnnotationScope
 
-from .models import Abstain, ChangeImport, RenameSymbol, ReplaceCall, RuleBundle
+from .models import (
+    Abstain,
+    ChangeImport,
+    MoveFlagIntoDict,
+    RemoveResultMethod,
+    RenameSymbol,
+    ReplaceCall,
+    RuleBundle,
+)
 from .parser import ImportFacts, package_parts, resolve_relative
-from .transformer import ImportMove, Unsafe, plan_call_edits, plan_import_move, string_literal_value
+from .transformer import (
+    CONTAINERS,
+    ImportMove,
+    Unsafe,
+    argument_index,
+    literal_bool,
+    plan_call_edits,
+    plan_flag_move,
+    plan_import_move,
+    plan_result_method,
+    shows_key,
+    string_literal_value,
+)
 
 APPLY = "apply"
 ABSTAIN = "abstain"
@@ -64,6 +86,7 @@ class Decision:
     before: Optional[str] = None  # snippets, when the node alone does not show the edit
     after: Optional[str] = None
     fstring_quotes: tuple = ()  # delimiters of the f-strings around the node, outermost first
+    resolved: Optional[cst.Dict] = None  # move_flag_into_dict: the literal behind the options variable
 
 
 @dataclass(frozen=True)
@@ -171,6 +194,11 @@ class Scopes(cst.CSTVisitor):
         for scope, name, node in sorted(self._found, key=lambda f: (f[0], f[1]) in self._declared):
             home = self.owner(scope, name) if (scope, name) in self._declared else scope
             self._extra.setdefault((home, name), []).append(node)
+
+    def is_declared(self, name: str) -> bool:
+        """Whether any scope declares ``name`` global or nonlocal. LibCST files a
+        nonlocal write under the wrong scope if the owner is not the direct parent."""
+        return any(declared == name for _, declared in self._declared)
 
     def bindings(self, scope, name: str) -> list:
         """Everything that binds ``name`` in ``scope`` itself."""
@@ -447,12 +475,15 @@ def _has_double_star(call: cst.Call) -> bool:
     return any(a.star == "**" for a in call.args)
 
 
-class ReplaceCallMatcher(_Base):
-    def __init__(self, op: ReplaceCall, facts: ImportFacts, scopes: Scopes):
+class _CallEditMatcher(_Base):
+    """Keeps track of the f-strings a call is in."""
+
+    def __init__(self, op, facts: ImportFacts, scopes: Scopes):
         super().__init__(scopes)
         self.op = op
         self.facts = facts
         self.fstring_quotes = []
+        self.echoed = 0  # depth of ``{expr=}`` fields
 
     def visit_FormattedString(self, node: cst.FormattedString) -> None:
         self.fstring_quotes.append(node.end)
@@ -460,6 +491,21 @@ class ReplaceCallMatcher(_Base):
     def leave_FormattedString(self, original_node: cst.FormattedString) -> None:
         self.fstring_quotes.pop()
 
+    def visit_FormattedStringExpression(self, node: cst.FormattedStringExpression) -> None:
+        self.echoed += node.equal is not None
+
+    def leave_FormattedStringExpression(self, original_node: cst.FormattedStringExpression) -> None:
+        self.echoed -= original_node.equal is not None
+
+    def apply(self, node: cst.Call, reason: str) -> None:
+        if self.echoed:
+            self.record(node, ABSTAIN, "the call is in an f-string field with =, which prints its source text; an edit would change the string")
+            return
+        self.record(node, APPLY, reason)
+        self.decisions[-1].fstring_quotes = tuple(self.fstring_quotes)
+
+
+class ReplaceCallMatcher(_CallEditMatcher):
     def _is_candidate(self, call: cst.Call) -> bool:
         if self.op.trigger_keyword is None:  # add_argument: calls lacking the keyword
             return not _has_keyword(call, self.op.argument_edits[0].keyword)
@@ -483,15 +529,13 @@ class ReplaceCallMatcher(_Base):
         if verdict == AMBIGUOUS:
             self.record(node, ABSTAIN, f"callee {why}")
             return
-        quotes = tuple(self.fstring_quotes)
-        planned = plan_call_edits(node, self.op, quotes)
+        planned = plan_call_edits(node, self.op, tuple(self.fstring_quotes))
         if isinstance(planned, Unsafe):
             self.record(node, ABSTAIN, str(planned))
         elif planned.deep_equals(node):
             return  # every edit was a no-op at this site
         else:
-            self.record(node, APPLY, f"call resolves to {self.op.target_call} via import; all edits apply")
-            self.decisions[-1].fstring_quotes = quotes
+            self.apply(node, f"call resolves to {self.op.target_call} via import; all edits apply")
 
     def _passes_target(self, call: cst.Call) -> bool:
         return any(classify(self.qnames(a.value), self.op.target_call) != NO_MATCH
@@ -501,6 +545,11 @@ class ReplaceCallMatcher(_Base):
 # --------------------------------------------------------------------------
 # abstain (declared human-decision sites: flag only)
 # --------------------------------------------------------------------------
+
+
+def _is_nothing(node: cst.BaseExpression) -> bool:
+    """A literal ``None``, ``[]`` or ``()``."""
+    return isinstance(node, cst.Name) and node.value == "None" or isinstance(node, (cst.List, cst.Tuple)) and not node.elements
 
 
 class AbstainMatcher(_Base):
@@ -515,14 +564,421 @@ class AbstainMatcher(_Base):
         if verdict == NO_MATCH and not star:
             return
         kw = self.op.when_keyword_absent
-        if kw is not None and _has_keyword(node, kw):
+        passed = argument_index(node.args, kw, self.op.positional_parameters) if kw is not None else None
+        empty = passed is not None and bool(self.op.positional_parameters) and _is_nothing(node.args[passed].value)
+        if passed is not None and not empty:
             return
-        notes = ["it may be inside **kwargs"] if kw and _has_double_star(node) else []
+        flag = self.op.unless_argument_false
+        if flag is not None and verdict == MATCH and not _has_double_star(node):
+            idx = argument_index(node.args, flag, self.op.positional_parameters)
+            if idx is not None and literal_bool(node.args[idx].value) is False:
+                return  # a later move_flag_into_dict changes or flags this call
+        notes = [f"{kw} is passed, but empty"] if empty else ["it may be inside **kwargs"] if kw and _has_double_star(node) else []
         if star:
             notes.append("the callee may come from a star import")
         elif verdict == AMBIGUOUS:
             notes.append(f"callee {why}")
         self.record(node, ABSTAIN, f"declared abstention: {self.op.reason}" + (f" ({'; '.join(notes)})" if notes else ""))
+
+
+# --------------------------------------------------------------------------
+# move_flag_into_dict, remove_result_method
+# --------------------------------------------------------------------------
+
+
+def _possible_values(node: cst.BaseExpression) -> list:
+    """The expressions whose value ``node`` may take."""
+    if isinstance(node, cst.IfExp):
+        return _possible_values(node.body) + _possible_values(node.orelse)
+    if isinstance(node, cst.BooleanOperation):
+        return _possible_values(node.left) + _possible_values(node.right)
+    return _possible_values(node.value) if isinstance(node, cst.NamedExpr) else [node]
+
+
+class _CallCollector(cst.CSTVisitor):
+    """Every call, and every name that receives a value."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.calls, self.assigned = [], []
+
+    def visit_Call(self, node: cst.Call) -> None:
+        self.calls.append(node)
+
+    def visit_Assign(self, node: cst.Assign) -> None:
+        for target in (t.target for t in node.targets):
+            self._pair(target, node.value)
+
+    def _pair(self, target: cst.BaseExpression, value: cst.BaseExpression) -> None:
+        if isinstance(target, (cst.Tuple, cst.List)) and isinstance(value, (cst.Tuple, cst.List)):
+            pairs = list(zip(target.elements, value.elements))
+            if len(target.elements) == len(value.elements) and all(isinstance(el, cst.Element) for pair in pairs for el in pair):
+                for left, right in pairs:
+                    self._pair(left.value, right.value)
+        else:
+            self._store(target, value)
+
+    def _store(self, target: cst.BaseExpression, value: cst.BaseExpression) -> None:
+        if isinstance(target, cst.Name):
+            self.assigned.append((target, value))
+
+    def visit_Param(self, node: cst.Param) -> None:
+        if node.default is not None:
+            self.assigned += [(node, node.default), (node.name, node.default)]  # LibCST binds the Param node
+
+    def visit_AnnAssign(self, node: cst.AnnAssign) -> None:
+        if node.value is not None:
+            self._store(node.target, node.value)
+
+    def visit_NamedExpr(self, node: cst.NamedExpr) -> None:
+        self._store(node.target, node.value)
+
+
+class _FlowCollector(_CallCollector):
+    """Also what is put into an object that a variable or attribute holds."""
+
+    def __init__(self, key: str):
+        super().__init__()
+        self.key = key
+        self.stored = []  # (Name or Attribute, value), or None as the value if ``key`` itself is set to a non-True value
+
+    def _store(self, target: cst.BaseExpression, value: cst.BaseExpression) -> None:
+        super()._store(target, value)
+        self._put(target, value)
+
+    def _put(self, holder: cst.BaseExpression, value: cst.BaseExpression, stored_key: Optional[str] = None) -> None:
+        while isinstance(holder, cst.Subscript):
+            for el in holder.slice:
+                if isinstance(el.slice, cst.Index):
+                    stored_key = stored_key or string_literal_value(el.slice.value)
+            holder = holder.value
+        if isinstance(holder, (cst.Tuple, cst.List)):
+            for el in holder.elements:
+                self._put(el.value, value)
+        elif isinstance(holder, (cst.Name, cst.Attribute)):
+            switched_off = stored_key == self.key and literal_bool(value) is not True
+            self.stored.append((holder, None if switched_off else value))
+
+    def visit_AugAssign(self, node: cst.AugAssign) -> None:
+        self._put(node.target, node.value)
+
+    def visit_For(self, node: cst.For) -> None:
+        self._put(node.target, node.iter)
+
+    def visit_CompFor(self, node: cst.CompFor) -> None:
+        self._put(node.target, node.iter)
+
+    def visit_Call(self, node: cst.Call) -> None:
+        super().visit_Call(node)
+        if isinstance(node.func, cst.Attribute) and node.args:
+            if node.func.attr.value == "update":
+                self._put(node.func.value, node)
+            elif node.func.attr.value == "setdefault":
+                self._put(node.func.value, node.args[-1].value, string_literal_value(node.args[0].value))
+
+
+class _NameReads(cst.CSTVisitor):
+    """The variables an expression reads, and the attributes it takes from anything."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.found, self.attributes = [], set()
+
+    def visit_Name(self, node: cst.Name) -> None:
+        self.found.append(node)
+
+    def visit_Attribute_attr(self, node: cst.Attribute) -> None:
+        self._before = len(self.found)
+        if isinstance(node, cst.Attribute):
+            self.attributes.add(node.attr.value)
+
+    def leave_Attribute_attr(self, node: cst.Attribute) -> None:
+        del self.found[self._before :]
+
+    visit_Arg_keyword, leave_Arg_keyword = visit_Attribute_attr, leave_Attribute_attr
+
+
+class _AttributeWrites(cst.CSTVisitor):
+    METADATA_DEPENDENCIES = (ExpressionContextProvider,)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.names = set()
+
+    def visit_Attribute(self, node: cst.Attribute) -> None:
+        if self.get_metadata(ExpressionContextProvider, node, None) in (ExpressionContext.STORE, ExpressionContext.DEL):
+            self.names.add(node.attr.value)
+
+
+class _LoopEffects(cst.CSTVisitor):
+    """Whether a loop does anything, apart from calls to the target, that could change an object."""
+
+    def __init__(self, is_target: Callable):
+        super().__init__()
+        self.is_target, self.found = is_target, False
+
+    def visit_Call(self, node: cst.Call) -> None:
+        self.found = self.found or not self.is_target(node)
+
+    def _effect(self, node: cst.CSTNode) -> None:
+        self.found = True
+
+    visit_Await = visit_Yield = visit_AugAssign = visit_Del = visit_With = visit_Import = visit_ImportFrom = _effect
+
+    def visit_For(self, node: cst.For) -> None:
+        self.found = self.found or node.asynchronous is not None
+
+    def visit_AssignTarget(self, node: cst.AssignTarget) -> None:
+        self.found = self.found or not isinstance(node.target, cst.Name)
+
+
+class MoveFlagMatcher(_CallEditMatcher):
+    METADATA_DEPENDENCIES = (ParentNodeProvider,)
+
+    def __init__(self, op: MoveFlagIntoDict, facts: ImportFacts, scopes: Scopes, written_attributes: set):
+        super().__init__(op, facts, scopes)
+        self.written_attributes = written_attributes
+        self.exposes_locals = False
+
+    def visit_Module(self, node: cst.Module) -> None:
+        collector = _FlowCollector(self.op.dict_key)
+        node.visit(collector)
+        self.values = {}
+        for target, value in collector.assigned:
+            self.values.setdefault(id(target), []).append(value)
+        self.stored = {}  # what is put into the objects of variables and attributes with this name
+        for holder, value in collector.stored:
+            name = holder.value if isinstance(holder, cst.Name) else holder.attr.value
+            self.stored.setdefault((type(holder), name), []).append((holder, value))
+        self.exposes_locals = any(isinstance(c.func, cst.Name) and c.func.value in ("locals", "vars", "eval", "exec") for c in collector.calls)
+
+    def _literal_behind(self, name: cst.Name, flag: Optional[cst.BaseExpression]) -> Optional[cst.Dict]:
+        """The dict literal a local variable holds when the call runs, or None.
+
+        ``name = {...}`` must be a statement of its own, earlier in the block
+        that contains the call; the name must have no other binding or read. So
+        no other reference exists, and the assignment has run. The old callee
+        may itself have stored the flag in the dict, which matters if the call
+        runs again with the same dict: in a loop, the flag must not change.
+        """
+        if self.exposes_locals or self.scopes.is_declared(name.value):
+            return None
+        scope = self.get_metadata(ScopeProvider, name, None)
+        if not isinstance(scope, FunctionScope) or self.scopes.owner(scope, name.value) is not scope:
+            return None
+        bindings = self.scopes.bindings(scope, name.value)
+        target = getattr(bindings[0], "node", None) if len(bindings) == 1 else None
+        if not isinstance(target, cst.Name):
+            return None
+        reads = self.scopes.reads(scope, name.value)
+        if not isinstance(reads, list) or [id(r) for r in reads] != [id(name)]:
+            return None
+
+        assignment = self._parent(target)
+        if isinstance(assignment, cst.AssignTarget):
+            assignment = self._parent(assignment)
+            if len(assignment.targets) != 1:
+                return None
+        if not isinstance(assignment, (cst.Assign, cst.AnnAssign)) or not isinstance(assignment.value, cst.Dict):
+            return None
+        line = self._parent(assignment)
+        block = self._parent(line)
+        if not isinstance(block, cst.IndentedBlock):
+            return None
+        node, loops = name, []
+        while self._parent(node) is not block:
+            node = self._parent(node)
+            if node is None:
+                return None
+            if isinstance(node, (cst.For, cst.While)):
+                loops.append(node)
+        order = [id(statement) for statement in block.body]
+        if order.index(id(line)) >= order.index(id(node)):
+            return None
+        if loops and (flag is None or not self._is_constant_in(flag, loops[-1])):
+            return None
+        return assignment.value
+
+    def _parent(self, node: cst.CSTNode) -> Optional[cst.CSTNode]:
+        return self.get_metadata(ParentNodeProvider, node, None)
+
+    def _is_constant_in(self, node: cst.BaseExpression, loop: cst.CSTNode) -> bool:
+        """Whether ``node`` has one value for all iterations of ``loop``.
+
+        True for literals, and for imported names and their attributes if the
+        file never assigns them and the loop calls nothing but the target. The
+        last is an assumption: another thread could change a setting meanwhile.
+        A local name does not qualify: it may hold a list that grows, or be
+        rebound while a generator is suspended.
+        """
+        if isinstance(node, cst.UnaryOperation):
+            return isinstance(node.operator, cst.Not) and self._is_constant_in(node.expression, loop)
+        if isinstance(node, cst.BooleanOperation):
+            return self._is_constant_in(node.left, loop) and self._is_constant_in(node.right, loop)
+        if literal_bool(node) is not None:
+            return True
+        root = node
+        while isinstance(root, cst.Attribute):
+            if root.attr.value in self.written_attributes:
+                return False
+            root = root.value
+        scope = self.get_metadata(ScopeProvider, root, None) if isinstance(root, cst.Name) else None
+        if scope is None or self.scopes.is_declared(root.value):
+            return False
+        owner = self.scopes.owner(scope, root.value)
+        bindings = self.scopes.bindings(owner, root.value)
+        if owner not in (scope, scope.globals) or len(bindings) != 1 or not isinstance(bindings[0], ImportAssignment):
+            return False
+        effects = _LoopEffects(lambda call: self.identify(call.func, self.op.target_call)[0] == MATCH)
+        loop.visit(effects)
+        return not effects.found
+
+    def _turns_key_off(self, node: cst.BaseExpression) -> bool:
+        """Whether the options may visibly set ``dict_key`` to something other than ``True``:
+        in the expression, or in a value of a variable or attribute it is made from."""
+        pending, seen = [node], set()
+        while pending:
+            value = pending.pop()
+            if id(value) in seen:
+                continue
+            seen.add(id(value))
+            if shows_key(value, self.op.dict_key):
+                return True
+            reads = _NameReads()
+            value.visit(reads)
+            stored = [v for name in reads.attributes for _, v in self.stored.get((cst.Attribute, name), [])]
+            # ``self.x`` may also be a variable of the class body.
+            stored += [v for name in reads.attributes for holder, v in self.stored.get((cst.Name, name), [])
+                       if isinstance(self.get_metadata(ScopeProvider, holder, None), ClassScope)]
+            for name in reads.found:
+                scope = self.get_metadata(ScopeProvider, name, None)
+                if scope is None:
+                    continue
+                owner = self.scopes.owner(scope, name.value)
+                stored += [v for holder, v in self.stored.get((cst.Name, name.value), [])
+                           if self.scopes.owner(self.get_metadata(ScopeProvider, holder), name.value) is owner]
+                bound = (b if isinstance(b, cst.CSTNode) else getattr(b, "node", None) for b in self.scopes.bindings(owner, name.value))
+                stored += [v for b in bound for v in self.values.get(id(b), [])]
+            if None in stored:
+                return True
+            pending += stored
+        return False
+
+    def _holds_container(self, node: cst.BaseExpression) -> bool:
+        """Whether ``node`` is a variable that this file only ever sets to a list, tuple, dict or string."""
+        scope = self.get_metadata(ScopeProvider, node, None) if isinstance(node, cst.Name) else None
+        if scope is None:
+            return False
+        bindings = self.scopes.bindings(self.scopes.owner(scope, node.value), node.value)
+        values = [self.values.get(id(b if isinstance(b, cst.CSTNode) else getattr(b, "node", None))) for b in bindings]
+        return bool(values) and all(v and isinstance(v[0], CONTAINERS) for v in values)
+
+    def _hands_over_flag(self, call: cst.Call) -> bool:
+        """``partial(target, ..., flag)``: the target and a flag for it are both arguments."""
+        position = self.op.positional_parameters.index(self.op.keyword)
+        for i, arg in enumerate(call.args):
+            if isinstance(arg.value, (cst.Name, cst.Attribute)) and classify(self.qnames(arg.value), self.op.target_call) != NO_MATCH:
+                rest = call.args[i + 1 : i + 2 + position]
+                by_position = (arg.keyword is None and len(rest) > position and all(a.keyword is None and not a.star for a in rest)
+                               and not isinstance(rest[-1].value, (cst.List, cst.Tuple)))
+                if by_position or _has_keyword(call, self.op.keyword):
+                    return True
+        return False
+
+    def visit_Call(self, node: cst.Call) -> None:
+        keyword = self.op.keyword
+        if self._hands_over_flag(node):
+            self.record(node, ABSTAIN, f"{self.op.target_call} is passed as a value together with {keyword} "
+                                       "(e.g. functools.partial); the call that receives it is not visible")
+            return
+        star = self.unresolved_star_name(node.func, self.op.target_call, self.facts)
+        verdict, why = self.identify(node.func, self.op.target_call)
+        if verdict == NO_MATCH and not star:
+            return
+        found = []
+        flag = argument_index(node.args, keyword, self.op.positional_parameters)
+
+        def resolve(name: cst.Name) -> Optional[cst.Dict]:
+            found.append(self._literal_behind(name, node.args[flag].value if flag is not None else None))
+            return found[-1]
+
+        if flag is not None and node.args[flag].keyword is None and self._holds_container(node.args[flag].value):
+            return  # not a flag: the call is written for the new signature
+        planned = plan_flag_move(node, self.op, tuple(self.fstring_quotes), resolve)
+        if planned is node:  # the flag is not passed
+            options = argument_index(node.args, self.op.dict_keyword, self.op.positional_parameters)
+            if options is None or not self._turns_key_off(node.args[options].value):
+                return
+            planned = Unsafe(f"{self.op.dict_keyword} may set {self.op.dict_key!r} to a false value; the old version still ran its "
+                             "other checks then, so what is meant needs a human")
+        if star:
+            self.record(node, ABSTAIN, f"callee may come from a star import of {self.op.target_call.rpartition('.')[0]}; "
+                                       "binding unresolvable")
+        elif verdict == AMBIGUOUS:
+            self.record(node, ABSTAIN, f"callee {why}")
+        elif isinstance(planned, Unsafe):
+            self.record(node, ABSTAIN, str(planned))
+        else:
+            self.apply(node, f"call resolves to {self.op.target_call} via import; {keyword} can be replaced")
+            self.decisions[-1].resolved = found[-1] if found else None
+
+
+class ResultMethodMatcher(_CallEditMatcher):
+    def __init__(self, op: RemoveResultMethod, facts: ImportFacts, scopes: Scopes):
+        super().__init__(op, facts, scopes)
+        self.called = set()  # ids of ``x.method`` nodes that are called
+        self.holders = set()  # ids of names assigned the target's result
+
+    def visit_Module(self, node: cst.Module) -> None:
+        collector = _CallCollector()
+        node.visit(collector)
+        self.called = {id(call.func) for call in collector.calls}
+        self.holders = {id(target) for target, value in collector.assigned if self._may_be_result(value)}
+
+    def _may_be_result(self, node: cst.BaseExpression) -> bool:
+        return any(self._target_call(value)[0] != NO_MATCH for value in _possible_values(node))
+
+    def _target_call(self, node: cst.BaseExpression) -> tuple:
+        """``(verdict, why)`` for an expression that may be ``target(...)``."""
+        if not isinstance(node, cst.Call):
+            return NO_MATCH, ""
+        if self.unresolved_star_name(node.func, self.op.target_call, self.facts):
+            return AMBIGUOUS, f"may come from a star import of {self.op.target_call.rpartition('.')[0]}"
+        return self.identify(node.func, self.op.target_call)
+
+    def visit_Call(self, node: cst.Call) -> None:
+        if not isinstance(node.func, cst.Attribute) or node.func.attr.value != self.op.method:
+            return
+        verdict, why = self._target_call(node.func.value)
+        if verdict == NO_MATCH:
+            return
+        if verdict == AMBIGUOUS:
+            self.record(node, ABSTAIN, f"callee {why}")
+            return
+        planned = plan_result_method(node, self.op)
+        if isinstance(planned, Unsafe):
+            self.record(node, ABSTAIN, str(planned))
+        else:
+            self.apply(node, f"result of {self.op.target_call}, resolved via import; .{self.op.method}() can be dropped")
+
+    def visit_Attribute(self, node: cst.Attribute) -> None:
+        if node.attr.value != self.op.method:
+            return
+        if isinstance(node.value, cst.Name):
+            scope = self.get_metadata(ScopeProvider, node.value, None)
+            if scope is None:
+                return
+            owner = self.scopes.owner(scope, node.value.value)
+            if any(id(b if isinstance(b, cst.CSTNode) else getattr(b, "node", None)) in self.holders
+                   for b in self.scopes.bindings(owner, node.value.value)):
+                self.record(node, ABSTAIN, f"{node.value.value} may hold the result of {self.op.target_call}; "
+                                           f"whether .{self.op.method} still applies needs a human")
+        elif not isinstance(node.value, cst.Call):
+            if self._may_be_result(node.value):
+                self.record(node, ABSTAIN, f"the value before .{self.op.method} may be the result of {self.op.target_call}; "
+                                           f"whether .{self.op.method} still applies needs a human")
+        elif id(node) not in self.called and self._target_call(node.value)[0] != NO_MATCH:
+            self.record(node, ABSTAIN, f".{self.op.method} of a {self.op.target_call} result is not called here")
 
 
 # --------------------------------------------------------------------------
@@ -660,15 +1116,26 @@ def may_have_sites(rule: RuleBundle, facts: ImportFacts, rel_path: str) -> bool:
     )
 
 
-def match_operation(wrapper: MetadataWrapper, op, facts: ImportFacts, context: FileContext = FileContext()) -> list:
+def read_scopes(wrapper: MetadataWrapper) -> Scopes:
     scopes = Scopes()
     wrapper.visit(scopes)
+    return scopes
+
+
+def match_operation(wrapper: MetadataWrapper, op, facts: ImportFacts, scopes: Scopes, context: FileContext = FileContext()) -> list:
+    """The operation's decisions. ``facts`` and ``scopes`` must come from the same ``wrapper``."""
     if isinstance(op, RenameSymbol):
         visitor = RenameSymbolMatcher(op, facts, scopes, wrapper.module, context)
     elif isinstance(op, ReplaceCall):
         visitor = ReplaceCallMatcher(op, facts, scopes)
     elif isinstance(op, Abstain):
         visitor = AbstainMatcher(op, facts, scopes)
+    elif isinstance(op, MoveFlagIntoDict):
+        writes = _AttributeWrites()
+        wrapper.visit(writes)
+        visitor = MoveFlagMatcher(op, facts, scopes, writes.names)
+    elif isinstance(op, RemoveResultMethod):
+        visitor = ResultMethodMatcher(op, facts, scopes)
     elif isinstance(op, ChangeImport):
         visitor = ChangeImportMatcher(op, facts, scopes, wrapper.module, context)
     else:  # pragma: no cover

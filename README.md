@@ -69,7 +69,7 @@ Use realistic provider caching when available, with identical stable evidence pr
 
 ## Bounded rules as a trade-off
 
-Rules are versioned JSON data (`molt.rule.v2`, validated by JSON Schema plus semantic checks; see [DOCS/RULE_SPEC.md](DOCS/RULE_SPEC.md)) applied by fixed LibCST primitives: `rename_symbol`, `change_import`, `rename_argument`, `add_argument`, `remove_argument`, a structured `replace_call`, and declared `abstain`. Values are typed literals; there is no raw-code field. Generated rules cannot contain arbitrary Python, executable predicates, shell commands, or repository-specific patches. Determinism, idempotence, and schema validity are engineering properties, not semantic guarantees.
+Rules are versioned JSON data (`molt.rule.v2`; `v3` adds two operations, validated by JSON Schema plus semantic checks; see [DOCS/RULE_SPEC.md](DOCS/RULE_SPEC.md)) applied by fixed LibCST primitives: `rename_symbol`, `change_import`, `rename_argument`, `add_argument`, `remove_argument`, a structured `replace_call`, and declared `abstain`. Values are typed literals; there is no raw-code field. Generated rules cannot contain arbitrary Python, executable predicates, shell commands, or repository-specific patches. Determinism, idempotence, and schema validity are engineering properties, not semantic guarantees.
 
 Measure required-site expressibility, unsupported-site rate, schema-valid generation, incorrect/out-of-contract edits, rule complexity, abstention, and verified success; reviewer effort is optional. Expanding the DSL toward arbitrary programs weakens the constraint, while keeping it tiny may exclude much of Tier 2. Neither outcome should be hidden by selecting only easy cases.
 
@@ -93,15 +93,15 @@ Pilot repair budgets include **1, 2, 3, and 5 total proposals**, counting the in
 - Numeric expansion, split, audit and stop policies, plus the direct-exemplar design. Every number is labelled empirical, policy or provisional.
 - A hardened pilot runner.
 
-The protocol is registered at v0.10.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
+The protocol is registered at v0.11.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
 
 The V1 repair cap of 3 is a **provisional** default. The M5 development sweep selects the real value by a registered rule.
 
 **Measured pilot (2026-12-23).** Claude Opus 5.6 at low effort wrote a valid PyJWT rule in 2 of 2 attempts, at about 7,700 tokens each. Both rules do the same as the hand-written one. This is one easy migration, not a success rate; the limits are in [protocol §12](experiments/protocol.md). Calls run through the Claude Code CLI on a Claude subscription, never an API key.
 
-**Container runs (2026-12-23).** Three real projects pass all their tests on old PyJWT and break on new PyJWT. Molt's rule fixes the renamed exceptions but **makes none of them pass by itself**, because each has other PyJWT 2 breaks the rule does not cover. With those finished by hand, all three pass ([protocol §21](experiments/protocol.md)).
+**Container runs (2026-12-23).** Three real projects pass all their tests on old PyJWT and break on new PyJWT. The original, narrow rule makes none of them pass by itself. A wider rule, written after seeing those failures, makes **two of the three pass with no manual edits**. The third passes 104 of 113 tests; its last break is a side effect of `encode()` that no rule operation can express. Two calls still need a person to choose the allowed algorithms ([protocol §§21–22](experiments/protocol.md)).
 
-**The next step** is deciding whether to widen the PyJWT task to cover those breaks.
+**The next step** is a third project that a rule alone can migrate, which M4 requires.
 
 [experiments/pilot_estimate.json](experiments/pilot_estimate.json) is the earlier projection, kept for comparison. Its input-token estimate was about half the measured value.
 
@@ -110,8 +110,9 @@ The V1 repair cap of 3 is a **provisional** default. The M5 development sweep se
 | Part | Where | Evidence so far |
 | --- | --- | --- |
 | Rule engine (M1) | [ENGINE.md](DOCS/ENGINE.md) | Full fixture matrix; a synthetic repository goes from failing to passing on PyJWT 2.10.1 |
-| Reuse on real code (M2) | [experiments/reuse/](experiments/reuse/) | One unchanged rule changed 7 of 7 labelled sites in 3 pinned repositories and left 5 security decisions to a human. The rule alone makes none of their test suites pass; all three have other PyJWT 2 breaks |
-| Container verification (M4) | [VERIFICATION.md](DOCS/VERIFICATION.md) | Three real repositories, twice each in fresh containers: old passes, new fails, hand-completed patch passes ([results](experiments/verification/results.json)) |
+| Wider PyJWT rule | [RULE_SPEC §3.7](DOCS/RULE_SPEC.md) | Same behaviour as the original on PyJWT 1.7.1 in every compared case, after three review rounds found and fixed unsafe edits; `drf-jwt` and `social-core` pass all tests with the rule alone, `graphql-jwt` 104 of 113 |
+| Reuse on real code (M2) | [experiments/reuse/](experiments/reuse/) | One unchanged rule changed 7 of 7 labelled sites in 3 pinned repositories and left 5 security decisions to a human. That bounded rule alone makes none of their test suites pass |
+| Container verification (M4) | [VERIFICATION.md](DOCS/VERIFICATION.md) | Three real repositories, twice each in fresh containers: old passes, new fails, hand-completed patch passes ([results](experiments/verification/results.json)). 17 deliberate failures classified as expected ([drills](experiments/verification/drills.json)) |
 | Rule generation and repair (M3, M5) | [INFERENCE.md](DOCS/INFERENCE.md) | Two of two measured Claude rules valid; repair tested with fakes only |
 | Dataset, arms A–F, runner, report (M6–M9) | [BENCHMARK.md](DOCS/BENCHMARK.md) | Synthetic records only |
 

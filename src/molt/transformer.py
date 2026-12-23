@@ -21,7 +21,15 @@ from typing import Callable, Optional, Union
 import libcst as cst
 from libcst import MaybeSentinel
 
-from .models import ArgumentEdit, ChangeImport, RenameSymbol, ReplaceCall, TypedValue
+from .models import (
+    ArgumentEdit,
+    ChangeImport,
+    MoveFlagIntoDict,
+    RemoveResultMethod,
+    RenameSymbol,
+    ReplaceCall,
+    TypedValue,
+)
 
 
 class Unsafe(str):
@@ -238,6 +246,19 @@ class _CommaList:
             merged = after if idx == len(self.items) - 1 else before
         return _CommaList(items, self.gaps[:idx] + [merged] + self.gaps[idx + 2 :], self.trailing_comma and bool(items))
 
+    def keep_comment(self, idx: int) -> "_CommaList":
+        """Move the comment ending item ``idx``'s own line to a line above, so
+        that removing the item does not remove it."""
+        before, after = self.gaps[idx], self.gaps[idx + 1]
+        if not (isinstance(before, cst.ParenthesizedWhitespace) and isinstance(after, cst.ParenthesizedWhitespace)):
+            return self
+        comment = _comment_of(after)
+        if comment is None:
+            return self
+        line = cst.EmptyLine(indent=before.indent, whitespace=before.last_line, comment=comment)
+        gaps = [*self.gaps[:idx], before.with_changes(empty_lines=[*before.empty_lines, line]), _without_comment(after), *self.gaps[idx + 2 :]]
+        return _CommaList(self.items, gaps, self.trailing_comma)
+
     def written_items(self) -> list:
         """Items with commas that carry the gaps; the closing gap is left to
         the caller unless a trailing comma has to hold it."""
@@ -326,11 +347,11 @@ def _reordering_hazard(args: _CommaList, src: int, dst: int) -> Optional[Unsafe]
     return None
 
 
-def _apply_edit(args: _CommaList, edit: ArgumentEdit, fstring_quotes: tuple) -> Union[_CommaList, Unsafe]:
+def _apply_edit(args: _CommaList, edit: ArgumentEdit, fstring_quotes: tuple, parameters: tuple = ()) -> Union[_CommaList, Unsafe]:
     idx = args.index(edit.keyword)
 
     if edit.kind == "add_keyword":
-        if idx is not None:
+        if argument_index(args.items, edit.keyword, parameters) is not None:
             return args  # already present: no-op
         if any(arg.star == "*" for arg in args.items):
             return Unsafe(f"call uses *args; {edit.keyword} may already be passed positionally inside it")
@@ -344,7 +365,7 @@ def _apply_edit(args: _CommaList, edit: ArgumentEdit, fstring_quotes: tuple) -> 
 
     arg = args.items[idx]
     if edit.kind == "rename_keyword":
-        if args.index(edit.new_keyword) is not None:
+        if argument_index(args.items, edit.new_keyword, parameters) is not None:
             return Unsafe(f"call already passes {edit.new_keyword}=; renaming {edit.keyword}= would duplicate it")
         return args.replace(idx, arg.with_changes(keyword=arg.keyword.with_changes(value=edit.new_keyword)))
 
@@ -354,7 +375,7 @@ def _apply_edit(args: _CommaList, edit: ArgumentEdit, fstring_quotes: tuple) -> 
         return args.remove(idx)
 
     if edit.kind == "move_keyword_into_dict":
-        target_idx = args.index(edit.dict_keyword)
+        target_idx = argument_index(args.items, edit.dict_keyword, parameters)
         if target_idx is None:
             if any(a.star == "*" for a in args.items):
                 return Unsafe(f"call uses *args; {edit.dict_keyword} may already be passed positionally inside it")
@@ -402,11 +423,240 @@ def plan_call_edits(call: cst.Call, op: ReplaceCall, fstring_quotes: tuple = ())
         return Unsafe(f"call repeats keyword {repeated[0]}=, which is a syntax error in Python")
     args = before = _read_args(call)
     for edit in op.argument_edits:
-        result = _apply_edit(args, edit, fstring_quotes)
+        result = _apply_edit(args, edit, fstring_quotes, op.positional_parameters)
         if isinstance(result, Unsafe):
             return result
         args = result
     return call if args is before else _write_args(call, args)
+
+
+# --------------------------------------------------------------------------
+# Flags that switch off what an options dict controls
+# --------------------------------------------------------------------------
+
+CONTAINERS = (cst.List, cst.Tuple, cst.Set, cst.Dict, cst.ListComp, cst.SetComp, cst.DictComp, cst.GeneratorExp,
+               cst.SimpleString, cst.ConcatenatedString, cst.FormattedString)
+
+
+def literal_bool(node: cst.BaseExpression) -> Optional[bool]:
+    return {"True": True, "False": False}.get(node.value) if isinstance(node, cst.Name) else None
+
+
+def argument_index(call_args, name: str, positional_parameters) -> Optional[int]:
+    """Index of the argument passed for parameter ``name``, by keyword or by
+    position; None if it is not passed or ``*args`` hides the positions."""
+    position = list(positional_parameters).index(name) if name in positional_parameters else None
+    for i, arg in enumerate(call_args):
+        if arg.keyword is not None and arg.keyword.value == name:
+            return i
+    if position is not None and position < len(call_args):
+        if all(a.keyword is None and not a.star for a in call_args[: position + 1]):
+            return position
+    return None
+
+
+def _is_plain_read(node: cst.BaseExpression) -> bool:
+    """An expression that may be left unevaluated: inert ones and attribute reads."""
+    if isinstance(node, cst.Attribute):
+        return _is_plain_read(node.value)
+    if isinstance(node, (cst.List, cst.Tuple)):
+        return all(isinstance(el, cst.Element) and _is_plain_read(el.value) for el in node.elements)
+    if isinstance(node, cst.Dict):
+        return all(isinstance(el, cst.DictElement) and _is_constant(el.key) and _is_plain_read(el.value) for el in node.elements)
+    return is_side_effect_free(node)
+
+
+def _dict_problem(op: MoveFlagIntoDict, value: cst.BaseExpression, flag: Optional[bool]) -> Optional[Unsafe]:
+    """Why the options in ``value`` cannot be shown to leave ``dict_key`` alone.
+
+    A dict that sets it to ``True`` is harmless only if the flag is ``True`` too: the old
+    version let the dict win, so a false flag did not switch that check off."""
+    if not isinstance(value, cst.Dict):
+        return Unsafe(f"{op.dict_keyword}= is not a dict literal or a local variable holding one; it may already set {op.dict_key!r}")
+    for el in value.elements:
+        key = string_literal_value(el.key) if isinstance(el, cst.DictElement) else None
+        if key is None:
+            return Unsafe(f"{op.dict_keyword} has ** unpacking or a non-literal key; it may already set {op.dict_key!r}")
+        if key == op.dict_key and not (flag is True and literal_bool(el.value) is True):
+            return Unsafe(f"{op.dict_keyword} already sets {op.dict_key!r}, which the old version combined with {op.keyword} "
+                          "in a way the new one does not; what is meant needs a human")
+    return None
+
+
+def shows_key(node: cst.BaseExpression, key: str) -> bool:
+    """Whether ``key`` is visibly given a value other than ``True`` somewhere in
+    ``node``: in a dict display, or as a keyword argument as in ``dict(key=...)``."""
+    finder = _KeyFinder(key)
+    node.visit(finder)
+    return finder.found
+
+
+class _KeyFinder(cst.CSTVisitor):
+    def __init__(self, key: str):
+        super().__init__()
+        self.key, self.found = key, False
+
+    def visit_DictElement(self, node: cst.DictElement) -> None:
+        joined = node.key.evaluated_value if isinstance(node.key, cst.ConcatenatedString) else string_literal_value(node.key)
+        self.found = self.found or joined == self.key and literal_bool(node.value) is not True
+
+    def visit_Arg(self, node: cst.Arg) -> None:
+        named = node.keyword is not None and node.keyword.value == self.key
+        self.found = self.found or named and literal_bool(node.value) is not True
+
+
+def _as_condition(node: cst.BaseExpression) -> cst.BaseExpression:
+    """``node`` as the test of a conditional expression."""
+    if isinstance(node, (cst.IfExp, cst.Lambda, cst.NamedExpr)) and not node.lpar:
+        return node.with_changes(lpar=[cst.LeftParen()], rpar=[cst.RightParen()])
+    return node
+
+
+def _as_argument(node: cst.BaseExpression) -> cst.BaseExpression:
+    """``node`` as a keyword argument: ``f(x := 1)`` is valid, ``f(a=x := 1)`` is not."""
+    return _as_condition(node) if isinstance(node, cst.NamedExpr) else node
+
+
+def plan_flag_move(
+    call: cst.Call, op: MoveFlagIntoDict, fstring_quotes: tuple = (), resolve: Callable = lambda name: None
+) -> Union[cst.Call, Unsafe]:
+    """Replace the flag argument, or explain why not. Returns ``call`` itself if
+    the call does not pass the flag.
+
+    A false flag made the old callee skip every check ``dict_keyword`` controls,
+    and a false ``dict_key`` in the new one does the same. In the old one a
+    false ``dict_key`` skipped only its own check, so a call whose dict sets it
+    is never edited. So:
+
+    * ``True`` is the default and is dropped;
+    * ``False`` becomes ``dict_keyword={"dict_key": False}``;
+    * any other value ``v`` becomes ``dict_keyword=<old dict or None> if v else
+      {"dict_key": False}``, which evaluates ``v`` once, where it stood before.
+
+    ``resolve`` maps a variable to the dict literal it is known to hold.
+    Positional arguments after a positional flag would shift, so they are
+    given their names.
+    """
+    if any(arg.star for arg in call.args):
+        return Unsafe(f"call uses * or ** unpacking; {op.keyword} may be hidden inside it")
+    names = [arg.keyword.value if arg.keyword is not None else None for arg in call.args]
+    positional = names.count(None)
+    if positional > len(op.positional_parameters):
+        return Unsafe("call has more positional arguments than the rule's positional_parameters")
+    names[:positional] = op.positional_parameters[:positional]
+    repeated = sorted({n for n in names if names.count(n) > 1})
+    if repeated:
+        return Unsafe(f"call passes {repeated[0]} more than once, which is an error in Python")
+    dict_idx = names.index(op.dict_keyword) if op.dict_keyword in names else None
+    existing = call.args[dict_idx].value if dict_idx is not None else None
+    literal = resolve(existing) if isinstance(existing, cst.Name) else existing
+    if op.keyword not in names:
+        return call
+    idx = names.index(op.keyword)
+    flag = call.args[idx].value
+    if idx < positional and isinstance(flag, CONTAINERS):  # not a flag: the call is written for the new signature
+        new_names = [n for n in op.positional_parameters if n != op.keyword][:positional]
+        if len(new_names) < positional or set(new_names) & set(names[positional:]):
+            return Unsafe(f"the value in the position of {op.keyword} fits neither the old signature nor the new one")
+        return call
+
+    value = literal_bool(flag)
+    if value is None and _is_constant(flag):
+        return Unsafe(f"{op.keyword} is a constant other than True or False")
+
+    args = _read_args(call)
+    comments = _CommentFinder(skip=flag if value is None else None)
+    args.items[idx].with_changes(comma=MaybeSentinel.DEFAULT).visit(comments)
+    if comments.found:
+        return Unsafe(f"a comment inside the {op.keyword} argument has nowhere to go")
+    for i in range(idx + 1, positional):
+        arg = args.items[i]
+        args = args.replace(i, arg.with_changes(value=_as_argument(arg.value), keyword=cst.Name(names[i]), equal=cst.AssignEqual(_NO_SPACE, _NO_SPACE)))
+    if value is not False and existing is not None:
+        problem = _dict_problem(op, literal, value)
+        if problem is not None:
+            return problem
+    if value is True:
+        return _write_args(call, args.remove(idx))
+    if value is False and existing is not None:
+        return Unsafe(f"{op.keyword}=False made the old version ignore {op.dict_keyword}; whether to drop it needs a human")
+    if value is None and not isinstance(flag, (cst.UnaryOperation, cst.Comparison)):
+        # The old callee tested the flag after all arguments were evaluated; the new code tests it before the later ones.
+        later = [arg.value for arg in args.items[idx + 1 :] if not _is_plain_read(arg.value)]
+        if any(_names_in(flag) & _names_in(node) for node in later):
+            return Unsafe(f"an argument after {op.keyword} may change the object that {op.keyword} is taken from")
+    preferred = _quote_for(existing.elements) if isinstance(existing, cst.Dict) else '"'
+    key = _string_node(op.dict_key, fstring_quotes, preferred)
+    if isinstance(key, Unsafe):
+        return key
+    disabled = cst.Dict([cst.DictElement(key, cst.Name("False"))])
+    if value is False:
+        return _write_args(call, args.replace(idx, _named(args.items[idx], op.dict_keyword, disabled)))
+
+    enabled = cst.Name("None")
+    if existing is not None:
+        if not _is_plain_read(existing):
+            return Unsafe(f"{op.dict_keyword} contains an expression that may have side effects; it would no longer run when {op.keyword} is false")
+        if dict_idx != idx + 1:  # the flag would no longer be evaluated where it was
+            crossed = args.items[idx + 1 : dict_idx] if idx < dict_idx else args.items[dict_idx:idx]
+            if not is_side_effect_free(flag) or not all(_is_inert(arg.value) for arg in crossed):
+                return Unsafe(f"{op.keyword} and {op.dict_keyword} are not next to each other; joining them would change evaluation order")
+        enabled = existing
+        args = args.keep_comment(idx)
+    chosen = cst.IfExp(test=_as_condition(flag), body=enabled, orelse=disabled)
+    if dict_idx is None:
+        return _write_args(call, args.replace(idx, _named(args.items[idx], op.dict_keyword, chosen)))
+    return _write_args(call, args.replace(dict_idx, args.items[dict_idx].with_changes(value=chosen)).remove(idx))
+
+
+class _NameCollector(cst.CSTVisitor):
+    def __init__(self) -> None:
+        super().__init__()
+        self.names = set()
+
+    def visit_Name(self, node: cst.Name) -> None:
+        self.names.add(node.value)
+
+
+def _names_in(node: cst.CSTNode) -> set:
+    collector = _NameCollector()
+    node.visit(collector)
+    return collector.names - {"True", "False", "None"}
+
+
+def _named(arg: cst.Arg, keyword: str, value: cst.BaseExpression) -> cst.Arg:
+    equal = arg.equal if isinstance(arg.equal, cst.AssignEqual) else cst.AssignEqual(_NO_SPACE, _NO_SPACE)
+    return arg.with_changes(keyword=cst.Name(keyword), equal=equal, value=value)
+
+
+# --------------------------------------------------------------------------
+# Dropping a method call on a result
+# --------------------------------------------------------------------------
+
+
+class _CommentFinder(cst.CSTVisitor):
+    def __init__(self, skip: Optional[cst.CSTNode]):
+        super().__init__()
+        self.skip, self.found = skip, False
+
+    def on_visit(self, node: cst.CSTNode) -> bool:
+        self.found = self.found or isinstance(node, cst.Comment)
+        return node is not self.skip
+
+
+def plan_result_method(call: cst.Call, op: RemoveResultMethod) -> Union[cst.Call, Unsafe]:
+    """``target(...).method(...)`` -> ``target(...)`` for the outer ``call``."""
+    inner = call.func.value
+    if call.args:
+        only = call.args[0]
+        plain = len(call.args) == 1 and only.keyword is None and not only.star
+        if not plain or string_literal_value(only.value) not in op.allowed_arguments:
+            return Unsafe(f".{op.method}() is called with arguments the rule does not list")
+    comments = _CommentFinder(inner)
+    call.visit(comments)
+    if comments.found:
+        return Unsafe(f"a comment inside the removed .{op.method}() call has nowhere to go")
+    return inner.with_changes(lpar=[*call.lpar, *call.func.lpar, *inner.lpar], rpar=[*inner.rpar, *call.func.rpar, *call.rpar])
 
 
 # --------------------------------------------------------------------------
@@ -585,4 +835,12 @@ def rewrite_functions(op, decision) -> dict:
                 raise RuntimeError(f"edit plan became unsafe during rewrite: {planned}")
             return planned
         return {id(node): rebuild}
+    if isinstance(op, (MoveFlagIntoDict, RemoveResultMethod)):
+        def rebuild_v3(upd):
+            planned = (plan_result_method(upd, op) if isinstance(op, RemoveResultMethod)
+                       else plan_flag_move(upd, op, decision.fstring_quotes, lambda name: decision.resolved))
+            if isinstance(planned, Unsafe):
+                raise RuntimeError(f"edit plan became unsafe during rewrite: {planned}")
+            return planned
+        return {id(node): rebuild_v3}
     raise AssertionError(f"operation {op.op!r} never rewrites")

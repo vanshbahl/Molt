@@ -19,6 +19,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Optional, Union
 
+from ..models import SCHEMA_VERSION
 from ..schema import Issue, parse_rule, rule_sha256, semantic_errors, structural_errors
 from .client import LIVE, MAX_JSON_DEPTH, NoRequestMade, nested_deeper_than
 from .evidence import sha256_text
@@ -130,7 +131,7 @@ def _structural_codes(data) -> list:
     if not isinstance(data, dict):
         return ["not_an_object"]
     codes = []
-    if data.get("schema_version") != "molt.rule.v2":
+    if data.get("schema_version") != SCHEMA_VERSION:
         codes.append("unsupported_schema_version")
     ops = data.get("operations")
     for op in ops if isinstance(ops, list) else []:
@@ -162,7 +163,7 @@ def classify_response(response: dict) -> Classification:
     except ValueError as exc:
         return Classification(MALFORMED_JSON, issues=(f"invalid JSON: {exc}",), codes=("invalid_json",))
 
-    issues = structural_errors(data) if isinstance(data, dict) else [Issue("$", "rule must be a JSON object")]
+    issues = structural_errors(data, SCHEMA_VERSION) if isinstance(data, dict) else [Issue("$", "rule must be a JSON object")]
     digest = rule_sha256(data) if isinstance(data, dict) else None
     if issues:
         return Classification(SCHEMA_INVALID, data if isinstance(data, dict) else None, digest,

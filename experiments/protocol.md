@@ -1,6 +1,6 @@
 # Molt experiment protocol
 
-**Version 0.10.0 — dated 2026-12-23.** 0.10.0 records the first container runs (§21); it changes no rule or threshold. 0.9.0 records the measured Claude pilot (§12) and closes M0 (§19); it changes no rule. 0.8.0 changes the pinned model and provider to Claude Opus 5.6 (§10) before any of its output was observed. 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
+**Version 0.11.0 — dated 2026-12-23.** 0.11.0 adds a second, wider PyJWT task and rule schema v3 (§22), chosen after seeing test results; the bounded task, its schema and its results are unchanged. 0.10.0 records the first container runs (§21); it changes no rule or threshold. 0.9.0 records the measured Claude pilot (§12) and closes M0 (§19); it changes no rule. 0.8.0 changes the pinned model and provider to Claude Opus 5.6 (§10) before any of its output was observed. 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
 
 - replaces the non-executable v1 rule schema with `molt.rule.v2`;
 - relabels the V1 repair cap as a **provisional policy default**, not an empirically selected value;
@@ -47,7 +47,7 @@ Discovery queries and search date (2026-09-05), the population boundary, and the
 
 | Role | Migration | Bounded task |
 | --- | --- | --- |
-| Tier 1 anchor | PyJWT 1.7.1 → 2.x | Exception-alias renames (`ExpiredSignature`→`ExpiredSignatureError`, `InvalidAudience`, `InvalidIssuer`) + `verify_expiration=`→`options={"verify_exp": …}`. **Excludes** `algorithms=` value selection (declared abstention). |
+| Tier 1 anchor | PyJWT 1.7.1 → 2.x | Exception-alias renames (`ExpiredSignature`→`ExpiredSignatureError`, `InvalidAudience`, `InvalidIssuer`) + `verify_expiration=`→`options={"verify_exp": …}`. **Excludes** `algorithms=` value selection (declared abstention). A separate wide task is registered in §22. |
 | Meaningful Tier 2 | SQLAlchemy 1.3/1.4 → 2.0 | `select([a, b])` → `select(a, b)` only. **Not expressible in `molt.rule.v2`** ([RULE_SPEC §6](../DOCS/RULE_SPEC.md)): this is a registered DSL-ceiling data point. It is not grounds to widen the grammar before evidence. |
 | Ambiguity / DSL-ceiling | Pydantic 1.10 → 2.x | Genuinely removed imports only (probed: `from pydantic import BaseSettings`). Deprecation-only surface excluded from admission. |
 
@@ -270,7 +270,7 @@ The following changes require a version bump, an amendment-log entry and a new h
 3. Admission, partition, split, audit or expansion rules.
 4. The pinned model/provider or the $0 constraint.
 5. The repair sweep, the §5 selection rule, or the frozen V1 cap once selected.
-6. `molt.rule.v2` fields, edit kinds or semantics ([RULE_SPEC.md](../DOCS/RULE_SPEC.md)).
+6. `molt.rule.v2` or `molt.rule.v3` fields, edit kinds or semantics ([RULE_SPEC.md](../DOCS/RULE_SPEC.md)).
 7. The evidence packet content.
 
 Typographical corrections are noted in commit history only.
@@ -444,6 +444,31 @@ The three development repositories' own test suites were run in the harness on o
 
 ---
 
+## 22. Wide PyJWT task registered at 0.11.0 (2026-12-23)
+
+**This is a post-observation change.** The operator asked for it after §21 showed that the bounded rule makes no repository pass. The rule author had seen those failures, the repositories' code and the reference patches. So the results below show what the format can express. They do **not** estimate how well rules transfer to unseen repositories.
+
+**Task.** The bounded task of §3, plus `jwt.encode(...).decode()`, `verify=` by keyword or position, and the exception aliases imported from `jwt.exceptions`. Choosing `algorithms=` stays a declared abstention.
+
+**Artifacts.** [`rule_wide.json`](../migrations/pyjwt-1-to-2/rule_wide.json), `molt.rule.v3` ([RULE_SPEC §3.7](../DOCS/RULE_SPEC.md)), and [labels](../benchmarks/pyjwt-1-to-2/site_labels_wide.json) written before the rule. v3 adds two operations to v2 and lets rules name positional parameters. The bounded rule, `molt.rule.v2`, the evidence packet, the prompts and the §12 pilot are unchanged. Models are still asked for v2 only; a model run on the wide task needs a new evidence packet and an amendment.
+
+**Results.** The rule changed 14 of 14 labelled sites and left 2 to a person ([static](reuse/results_wide.json)). [Container runs](verification/results.json), two identical rounds:
+
+| Repository | New, unmodified | New + bounded rule | New + wide rule | New + reference patch |
+| --- | --- | --- | --- | --- |
+| `drf-jwt` | 12 / 84 | 19 / 84 | **84 / 84** | 84 / 84 |
+| `graphql-jwt` | 17 / 113 | 17 / 113 | 104 / 113 | 113 / 113 |
+| `social-core` | 435 / 441 | 438 / 441 | **441 / 441** | 441 / 441 |
+
+- **M4 stays open.** It needs three repositories migrated by a manual rule; there are two. The 9 `graphql-jwt` failures come from `encode()` no longer converting datetime claims in the caller's dict, which no operation can express.
+- **Passing tests hide two open sites.** The rule flags a `decode()` without `algorithms` in a `drf-jwt` migration and in the `social-core` Apple login. No test covers them, and both still fail on PyJWT 2.
+- **Behaviour check.** [pyjwt_wide_semantics.py](probes/pyjwt_wide_semantics.py) runs original calls on PyJWT 1.7.1 and rewritten ones on 2.9.0 and 2.10.1: 753 call shapes, 143,073 outcomes per version, no difference, except on tokens that PyJWT 2 itself judges differently (RULE_SPEC §6). The shapes were written by the rule's author and reviewers; they are not a sample of real code.
+- **Review.** Three rounds tried to break the rule before these results were recorded. They found unsafe edits after which forged or expired tokens were accepted, broken parentheses, arguments evaluated in a different order, and calls that needed a person but were not flagged. Each reported case is now edited correctly, refused, flagged, or listed as not covered (RULE_SPEC §§3.7, 6), and tests or the behaviour check cover the engine fixes. Finding no more is not proof that none are left.
+- **Failure drills.** [17 deliberate failures](verification/drills.json) in real containers each got the status written down for it, and no container was left behind. One expectation was wrong at first and was corrected after the first run: image setup runs before the pinned install, so it cannot downgrade the library.
+- **One assumption.** In a loop that reuses one options dict, the rule assumes that no other thread changes a setting read from an imported object between iterations. It refuses the loop if anything in it could change the setting. `drf-jwt` has such a loop, which the rule edits.
+
+---
+
 ## Amendment log
 
 - **0.1.0 (2026-09-05):** Initial registration: candidate research, three feasibility probes, pilot selection and bounded scoping, tie-break/expansion ordering, unresolved-items list.
@@ -470,3 +495,4 @@ The three development repositories' own test suites were run in the harness on o
   - The $0 constraint, evidence packet, prompts, replicate count and all other rules are unchanged.
 - **0.9.0 (2026-12-23):** Recorded the measured Claude pilot: 2 of 2 replicates valid (§12). Replaced the initial-proposal projection with measured tokens (§8) and closed M0 (§19). No rule, threshold, prompt, model or budget changed.
 - **0.10.0 (2026-12-23):** Recorded the first container runs, the setup corrections they needed, one missed label and the `social-core` target deviation (§21). No rule, threshold, prompt, model or budget changed.
+- **0.11.0 (2026-12-23):** Registered the wide PyJWT task and `molt.rule.v3` (§22), and recorded their results. Operator decision, made after the §21 results were known. The bounded task, v2, prompts, model, thresholds and budgets are unchanged.

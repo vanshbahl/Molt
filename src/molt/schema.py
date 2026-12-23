@@ -4,7 +4,8 @@ Validation is two-layered and both layers must pass before the engine sees a
 rule:
 
 1. ``structural_errors``: the canonical JSON Schema
-   (``experiments/rule_schema.json``, shipped as ``molt/rule_schema.json``).
+   (``experiments/rule_schema.json``, shipped as ``molt/rule_schema.json``;
+   ``rule_schema_v3.json`` for bundles that declare ``molt.rule.v3``).
 2. ``semantic_errors``: cross-field rules JSON Schema cannot express
    (DOCS/RULE_SPEC.md section 5).
 
@@ -19,16 +20,21 @@ import json
 import keyword
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from importlib import resources
 from pathlib import Path
-from typing import Union
+from typing import Optional, Union
 
 from jsonschema import Draft202012Validator
 
 from .models import (
     Abstain,
     ArgumentEdit,
+    SCHEMA_VERSION,
+    SCHEMA_VERSION_3,
     ChangeImport,
+    MoveFlagIntoDict,
+    RemoveResultMethod,
     RenameSymbol,
     ReplaceCall,
     RuleBundle,
@@ -51,21 +57,19 @@ class RuleValidationError(ValueError):
         super().__init__("; ".join(str(i) for i in self.issues))
 
 
-def load_schema() -> dict:
-    text = resources.files("molt").joinpath("rule_schema.json").read_text(encoding="utf-8")
+_SCHEMA_FILES = {SCHEMA_VERSION: "rule_schema.json", SCHEMA_VERSION_3: "rule_schema_v3.json"}
+
+
+def load_schema(version: str = SCHEMA_VERSION) -> dict:
+    text = resources.files("molt").joinpath(_SCHEMA_FILES[version]).read_text(encoding="utf-8")
     return json.loads(text)
 
 
-_VALIDATOR = None
-
-
-def _validator() -> Draft202012Validator:
-    global _VALIDATOR
-    if _VALIDATOR is None:
-        schema = load_schema()
-        Draft202012Validator.check_schema(schema)
-        _VALIDATOR = Draft202012Validator(schema)
-    return _VALIDATOR
+@lru_cache(maxsize=None)
+def _validator(version: str) -> Draft202012Validator:
+    schema = load_schema(version)
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema)
 
 
 def _path(parts) -> str:
@@ -91,9 +95,13 @@ def _leaf_errors(err) -> list:
     return [err]
 
 
-def structural_errors(data) -> list:
+def structural_errors(data, version: Optional[str] = None) -> list:
+    """Check against ``version``, or against the version the bundle declares."""
     issues = []
-    for err in _validator().iter_errors(data):
+    if version is None:
+        declared = data.get("schema_version") if isinstance(data, dict) else None
+        version = SCHEMA_VERSION_3 if declared == SCHEMA_VERSION_3 else SCHEMA_VERSION  # anything else fails v2's own check
+    for err in _validator(version).iter_errors(data):
         for leaf in _leaf_errors(err):
             message = leaf.message
             if leaf.validator == "oneOf":
@@ -137,6 +145,7 @@ def _edit_keywords(edit: dict) -> list:
 _IDENTIFIER_FIELDS = (
     "qualified_old_name", "qualified_new_name", "target_call", "old_module", "new_module", "name", "new_name",
     "old_arg_name", "new_arg_name", "arg_name", "trigger_keyword", "when_keyword_absent",
+    "keyword", "dict_keyword", "method", "unless_argument_false",
 )
 
 
@@ -163,6 +172,8 @@ def _keyword_flow(op: dict) -> tuple:
         return {op["arg_name"]}, set()
     if kind == "add_argument":
         return set(), {op["arg_name"]}
+    if kind == "move_flag_into_dict":
+        return {op["keyword"]}, {op["dict_keyword"]}
     taken, left = set(), set()
     if kind == "replace_call":
         for edit in op["argument_edits"]:
@@ -171,7 +182,7 @@ def _keyword_flow(op: dict) -> tuple:
     return taken, left
 
 
-def _ordering_errors(ops: list) -> list:
+def _ordering_errors(ops: list, v3: bool = False) -> list:
     """Pairs of operations whose combination is not idempotent or never runs.
 
     Operations run once, in order. If a later one produces what an earlier one
@@ -185,6 +196,8 @@ def _ordering_errors(ops: list) -> list:
             sought, moved_to = _symbol_flow(earlier)
             later_sought, later_moved_to = _symbol_flow(later)
             both_renames = earlier["op"] == later["op"] == "rename_symbol"  # reported as chains/duplicates already
+            if v3 and moved_to is not None and later_sought.startswith(sought + "."):
+                issues.append(Issue(path, f"targets {later_sought!r}, but operation {earlier['id']!r} has already renamed {sought!r}"))
             if moved_to is not None and later_sought == sought and not both_renames:
                 issues.append(Issue(path, f"targets {sought!r}, which operation {earlier['id']!r} has already replaced"))
             if later_moved_to is not None and later_moved_to == sought and not both_renames:
@@ -192,8 +205,19 @@ def _ordering_errors(ops: list) -> list:
                                           "applying the bundle twice would change code again"))
             if moved_to is not None or later_moved_to is not None or sought != later_sought:
                 continue
+            if earlier["op"] == later["op"] == "remove_result_method":
+                issues.append(Issue(path, f"{sought!r} already has a remove_result_method; their order would matter"))
             taken, left = _keyword_flow(earlier)
             later_taken, later_left = _keyword_flow(later)
+            # The moved flag's position holds another argument in the new signature. An operation that
+            # adds a keyword does not know which signature a call uses, so it could pass one twice.
+            if later["op"] == "move_flag_into_dict" and (left - {later["dict_keyword"]}) & set(later["positional_parameters"]):
+                issues.append(Issue(path, f"operation {earlier['id']!r} adds an argument of {sought!r} that a call may already pass by position"))
+                continue
+            if earlier["op"] == "move_flag_into_dict" and (later_taken or later_left):
+                issues.append(Issue(path, f"changes arguments of {sought!r} that operation {earlier['id']!r} has already decided on; "
+                                          "put it before that operation"))
+                continue
             # An operation abstains where a keyword it writes to is already present. Once a later
             # one takes that keyword away, a second run would no longer abstain (and add_argument
             # would add it again). An add_keyword edit is a no-op there, so it does not count.
@@ -232,6 +256,8 @@ def semantic_errors(data: dict) -> list:
         names = [op[k] for k in ("qualified_old_name", "qualified_new_name", "target_call") if k in op]
         for f, word in _reserved_words(op, _IDENTIFIER_FIELDS):
             issues.append(Issue(f"{p}.{f}", f"{word!r} is a Python keyword, not a usable name"))
+        for word in filter(keyword.iskeyword, op.get("positional_parameters", ())):
+            issues.append(Issue(f"{p}.positional_parameters", f"{word!r} is a Python keyword, not a usable name"))
         for j, edit in enumerate(op.get("argument_edits", [])):
             for f, word in _reserved_words(edit, ("keyword", "dict_keyword", "new_keyword")):
                 issues.append(Issue(f"{p}.argument_edits[{j}].{f}", f"{word!r} is a Python keyword, not a usable name"))
@@ -278,21 +304,51 @@ def semantic_errors(data: dict) -> list:
                         issues.append(Issue(ep, "add_keyword cannot add the trigger keyword (the trigger must already be present)"))
                 else:
                     sources.append(edit["keyword"])
+            for kw in sorted(set(sources) & set(op.get("positional_parameters", ()))):
+                issues.append(Issue(f"{p}.positional_parameters", f"{kw!r} would be missed where it is passed by position; use move_flag_into_dict"))
             if op["trigger_keyword"] not in sources:
                 issues.append(Issue(p, "trigger_keyword must be the keyword of a move/rename/remove edit"))
 
-        if kind in ("replace_call", "rename_argument", "remove_argument"):
-            trigger = op.get("trigger_keyword") or op.get("old_arg_name") or op.get("arg_name")
+        elif kind == "move_flag_into_dict":
+            for f in ("keyword", "dict_keyword"):
+                if op[f] not in op["positional_parameters"]:
+                    issues.append(Issue(f"{p}.{f}", f"{op[f]!r} is not listed in positional_parameters"))
+            if op["keyword"] == op["dict_keyword"]:
+                issues.append(Issue(p, "keyword equals dict_keyword"))
+
+        elif kind == "abstain" and "unless_argument_false" in op:
+            flag = op["unless_argument_false"]
+            if flag not in op.get("positional_parameters", ()):
+                issues.append(Issue(f"{p}.unless_argument_false", f"{flag!r} is not listed in positional_parameters"))
+            follower = ops[i + 1] if i + 1 < len(ops) else {}
+            if follower.get("op") != "move_flag_into_dict" or (follower["target_call"], follower["keyword"]) != (op["target_call"], flag):
+                issues.append(Issue(f"{p}.unless_argument_false", f"the next operation must be the move_flag_into_dict for {flag!r} of the same "
+                                                                  "call; otherwise an exempted call could end up neither changed nor flagged"))
+
+        if kind == "abstain" and "positional_parameters" in op and op.get("when_keyword_absent") not in op["positional_parameters"]:
+            issues.append(Issue(f"{p}.positional_parameters", "must list when_keyword_absent"))
+
+        if kind in ("replace_call", "rename_argument", "remove_argument", "move_flag_into_dict"):
+            trigger = op.get("trigger_keyword") or op.get("old_arg_name") or op.get("arg_name") or op.get("keyword")
             key = (op["target_call"], trigger)
             if key in call_triggers:
                 issues.append(Issue(p, f"conflicts with operation {call_triggers[key]!r} (same call and trigger keyword)"))
             call_triggers[key] = op["id"]
 
+    signatures = {op["target_call"]: op["positional_parameters"] for op in ops if "positional_parameters" in op}
+    for i, op in enumerate(ops):
+        known = signatures.get(op.get("target_call"))
+        if known is None or op["op"] in ("remove_argument", "remove_result_method"):
+            continue
+        if op.get("positional_parameters", known if op["op"] == "abstain" and "when_keyword_absent" not in op else None) != known:
+            issues.append(Issue(f"$.operations[{i}].positional_parameters",
+                                f"must be the same in every operation on {op['target_call']!r} that looks at its arguments"))
+
     for old, op_id in renamed_from.items():
         for op in ops:
             if op["op"] == "rename_symbol" and op["qualified_new_name"] == old:
                 issues.append(Issue("$.operations", f"rename chain through {old!r} is order-dependent"))
-    issues.extend(_ordering_errors(ops))
+    issues.extend(_ordering_errors(ops, data["schema_version"] == SCHEMA_VERSION_3))
     return issues
 
 
@@ -337,24 +393,31 @@ def _edit(raw: dict) -> ArgumentEdit:
 
 def _operation(raw: dict):
     kind = raw["op"]
+    positions = tuple(raw.get("positional_parameters", ()))
     if kind == "rename_symbol":
         return RenameSymbol(raw["id"], raw["qualified_old_name"], raw["qualified_new_name"])
     if kind == "change_import":
         return ChangeImport(raw["id"], raw["old_module"], raw["new_module"], raw["name"], raw.get("new_name"))
     if kind == "replace_call":
         edits = tuple(_edit(e) for e in raw["argument_edits"])
-        return ReplaceCall(raw["id"], raw["target_call"], raw["trigger_keyword"], edits)
+        return ReplaceCall(raw["id"], raw["target_call"], raw["trigger_keyword"], edits, positional_parameters=positions)
     if kind == "rename_argument":
         edit = ArgumentEdit(kind="rename_keyword", keyword=raw["old_arg_name"], new_keyword=raw["new_arg_name"])
-        return ReplaceCall(raw["id"], raw["target_call"], raw["old_arg_name"], (edit,), op=kind)
+        return ReplaceCall(raw["id"], raw["target_call"], raw["old_arg_name"], (edit,), op=kind, positional_parameters=positions)
     if kind == "remove_argument":
         edit = ArgumentEdit(kind="remove_keyword", keyword=raw["arg_name"])
         return ReplaceCall(raw["id"], raw["target_call"], raw["arg_name"], (edit,), op=kind)
     if kind == "add_argument":
         edit = ArgumentEdit(kind="add_keyword", keyword=raw["arg_name"], value=_typed_value(raw["value"]))
-        return ReplaceCall(raw["id"], raw["target_call"], None, (edit,), op=kind)
+        return ReplaceCall(raw["id"], raw["target_call"], None, (edit,), op=kind, positional_parameters=positions)
+    if kind == "remove_result_method":
+        return RemoveResultMethod(raw["id"], raw["target_call"], raw["method"], tuple(raw["allowed_arguments"]))
+    if kind == "move_flag_into_dict":
+        return MoveFlagIntoDict(raw["id"], raw["target_call"], raw["keyword"], positions,
+                                raw["dict_keyword"], raw["dict_key"])
     if kind == "abstain":
-        return Abstain(raw["id"], raw["target_call"], raw["reason"], raw.get("when_keyword_absent"))
+        return Abstain(raw["id"], raw["target_call"], raw["reason"], raw.get("when_keyword_absent"),
+                       positions, raw.get("unless_argument_false"))
     raise AssertionError(f"unreachable: schema admitted unknown op {kind!r}")
 
 

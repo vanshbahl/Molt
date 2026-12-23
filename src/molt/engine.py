@@ -30,7 +30,7 @@ import libcst as cst
 from libcst.metadata import MetadataWrapper
 
 from . import ENGINE_VERSION
-from .matcher import APPLY, FileContext, match_operation, may_have_sites
+from .matcher import APPLY, FileContext, match_operation, may_have_sites, read_scopes
 from .models import (
     ABSTAIN,
     ABSTAINED,
@@ -87,9 +87,12 @@ def transform_module(module: cst.Module, rule: RuleBundle, rel_path: str, reexpo
     """Apply every operation in order to one module. Returns (module, sites)."""
     sites = []
     context = FileContext(rel_path, reexported or {})
+    wrapper = None  # kept until an operation changes the module: building its metadata dominates the run time
     for op in rule.operations:
-        wrapper = MetadataWrapper(module)
-        decisions = match_operation(wrapper, op, import_facts(wrapper.module), context)
+        if wrapper is None:
+            wrapper = MetadataWrapper(module)
+            facts, scopes = import_facts(wrapper.module), read_scopes(wrapper)
+        decisions = match_operation(wrapper, op, facts, scopes, context)
         if not decisions:
             continue
         rewrites = {}
@@ -108,7 +111,8 @@ def transform_module(module: cst.Module, rule: RuleBundle, rel_path: str, reexpo
                 before=_snippet(wrapper.module, d.node) if d.before is None else _clip(d.before),
                 after=_clip(after) if applied and after is not None else None,
             ))
-        module = new_module
+        if rewrites:
+            module, wrapper = new_module, None
     return module, sites
 
 

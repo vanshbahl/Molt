@@ -11,7 +11,7 @@ old = verify(manifest, "", "old")          # required first: the baseline for la
 record = verify(manifest, patch, "target")
 ```
 
-**Status (2026-12-23): works on three real repositories; M4 is still open.** Each one passes on old PyJWT, fails on new PyJWT and passes with a hand-completed patch, twice, with identical outcomes ([protocol §21](../experiments/protocol.md)). M4 stays open because it asks for a successful *manual-rule* migration, and the rule alone makes none of them pass. Deliberate failures (timeouts, lost containers and similar) are still tested only with the fake backend.
+**Status (2026-12-23): works on three real repositories; M4 is still open.** Each one passes on old PyJWT, fails on new PyJWT and passes with a hand-completed patch, twice, with identical outcomes ([protocol §21](../experiments/protocol.md)). M4 stays open because it asks for a successful *manual-rule* migration of three repositories. The wide rule alone manages two ([protocol §22](../experiments/protocol.md)). [17 deliberate failures](../experiments/verification/drills.json) in real containers (timeout, memory limit, killed container, wrong version and others) were each classified as expected and left no container behind. Rerun them with `experiments/verification/run_drills.py`.
 
 | Module | Responsibility |
 | --- | --- |

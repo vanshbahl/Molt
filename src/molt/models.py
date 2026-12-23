@@ -10,7 +10,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Optional, Union
 
-SCHEMA_VERSION = "molt.rule.v2"
+SCHEMA_VERSION = "molt.rule.v2"  # what models are asked to write
+SCHEMA_VERSION_3 = "molt.rule.v3"  # v2 plus three additions (DOCS/RULE_SPEC.md section 3.7)
 RESULT_SCHEMA_VERSION = "molt.engine_result.v1"
 
 # ---------------------------------------------------------------------------
@@ -90,6 +91,7 @@ class ReplaceCall:
     trigger_keyword: Optional[str]
     argument_edits: tuple
     op: str = "replace_call"
+    positional_parameters: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -98,10 +100,36 @@ class Abstain:
     target_call: str
     reason: str
     when_keyword_absent: Optional[str] = None
+    positional_parameters: tuple = ()
+    unless_argument_false: Optional[str] = None
     op: str = "abstain"
 
 
-Operation = Union[RenameSymbol, ChangeImport, ReplaceCall, Abstain]
+@dataclass(frozen=True)
+class RemoveResultMethod:
+    """``target(...).method()`` -> ``target(...)``."""
+
+    id: str
+    target_call: str
+    method: str
+    allowed_arguments: tuple
+    op: str = "remove_result_method"
+
+
+@dataclass(frozen=True)
+class MoveFlagIntoDict:
+    """A flag parameter whose false value switched off everything ``dict_keyword`` controls."""
+
+    id: str
+    target_call: str
+    keyword: str
+    positional_parameters: tuple
+    dict_keyword: str
+    dict_key: str
+    op: str = "move_flag_into_dict"
+
+
+Operation = Union[RenameSymbol, ChangeImport, ReplaceCall, RemoveResultMethod, MoveFlagIntoDict, Abstain]
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,279 @@
+{
+  "schema": "molt.harness_drills.v1",
+  "docker": "29.4.0",
+  "containers_left_running": 0,
+  "drills": [
+    {
+      "drill": "control-migrated",
+      "expected": {
+        "status": "success",
+        "stage": null,
+        "category": null
+      },
+      "observed": {
+        "status": "success",
+        "stage": null,
+        "category": null
+      },
+      "containers_removed": true,
+      "containers": 2,
+      "as_expected": true
+    },
+    {
+      "drill": "unmodified",
+      "expected": {
+        "status": "test_failure",
+        "stage": "tests",
+        "category": "collection_error"
+      },
+      "observed": {
+        "status": "test_failure",
+        "stage": "tests",
+        "category": "collection_error"
+      },
+      "containers_removed": true,
+      "containers": 2,
+      "as_expected": true
+    },
+    {
+      "drill": "test-file-edited",
+      "expected": {
+        "status": "policy_violation",
+        "stage": "policy",
+        "category": null
+      },
+      "observed": {
+        "status": "policy_violation",
+        "stage": "policy",
+        "category": null
+      },
+      "containers_removed": true,
+      "containers": 0,
+      "as_expected": true
+    },
+    {
+      "drill": "release-does-not-exist",
+      "expected": {
+        "status": "install_failure",
+        "stage": "install",
+        "category": "missing_artifact"
+      },
+      "observed": {
+        "status": "install_failure",
+        "stage": "install",
+        "category": "missing_artifact"
+      },
+      "containers_removed": true,
+      "containers": 0,
+      "as_expected": true
+    },
+    {
+      "drill": "image-setup-asks-for-the-old-version",
+      "expected": {
+        "status": "success",
+        "stage": null,
+        "category": null
+      },
+      "observed": {
+        "status": "success",
+        "stage": null,
+        "category": null
+      },
+      "containers_removed": true,
+      "containers": 2,
+      "as_expected": true
+    },
+    {
+      "drill": "repository-installs-another-version",
+      "expected": {
+        "status": "wrong_dependency_version",
+        "stage": "version_check",
+        "category": null
+      },
+      "observed": {
+        "status": "wrong_dependency_version",
+        "stage": "version_check",
+        "category": null
+      },
+      "containers_removed": true,
+      "containers": 1,
+      "as_expected": true
+    },
+    {
+      "drill": "patch-does-not-compile",
+      "expected": {
+        "status": "syntax_error",
+        "stage": "syntax",
+        "category": null
+      },
+      "observed": {
+        "status": "syntax_error",
+        "stage": "syntax",
+        "category": null
+      },
+      "containers_removed": true,
+      "containers": 1,
+      "as_expected": true
+    },
+    {
+      "drill": "patch-fails-a-test",
+      "expected": {
+        "status": "test_failure",
+        "stage": "tests",
+        "category": "tests_failed"
+      },
+      "observed": {
+        "status": "test_failure",
+        "stage": "tests",
+        "category": "tests_failed"
+      },
+      "containers_removed": true,
+      "containers": 2,
+      "as_expected": true
+    },
+    {
+      "drill": "patch-switches-a-test-off",
+      "expected": {
+        "status": "collection_changed",
+        "stage": "tests",
+        "category": "collection_changed"
+      },
+      "observed": {
+        "status": "collection_changed",
+        "stage": "tests",
+        "category": "collection_changed"
+      },
+      "containers_removed": true,
+      "containers": 2,
+      "as_expected": true
+    },
+    {
+      "drill": "patch-breaks-the-probe",
+      "expected": {
+        "status": "probe_failure",
+        "stage": "probe",
+        "category": null
+      },
+      "observed": {
+        "status": "probe_failure",
+        "stage": "probe",
+        "category": null
+      },
+      "containers_removed": true,
+      "containers": 2,
+      "as_expected": true
+    },
+    {
+      "drill": "tests-hang",
+      "expected": {
+        "status": "timeout",
+        "stage": "tests",
+        "category": "timeout"
+      },
+      "observed": {
+        "status": "timeout",
+        "stage": "tests",
+        "category": "timeout"
+      },
+      "containers_removed": true,
+      "containers": 1,
+      "as_expected": true
+    },
+    {
+      "drill": "tests-exhaust-memory",
+      "expected": {
+        "status": "test_failure",
+        "stage": "tests",
+        "category": "killed"
+      },
+      "observed": {
+        "status": "test_failure",
+        "stage": "tests",
+        "category": "killed"
+      },
+      "containers_removed": true,
+      "containers": 2,
+      "as_expected": true
+    },
+    {
+      "drill": "tests-use-the-network",
+      "expected": {
+        "status": "test_failure",
+        "stage": "tests",
+        "category": "collection_error"
+      },
+      "observed": {
+        "status": "test_failure",
+        "stage": "tests",
+        "category": "collection_error"
+      },
+      "containers_removed": true,
+      "containers": 2,
+      "as_expected": true
+    },
+    {
+      "drill": "test-runner-missing",
+      "expected": {
+        "status": "infrastructure_error",
+        "stage": "tests",
+        "category": "missing_artifact"
+      },
+      "observed": {
+        "status": "infrastructure_error",
+        "stage": "tests",
+        "category": "missing_artifact"
+      },
+      "containers_removed": true,
+      "containers": 1,
+      "as_expected": true
+    },
+    {
+      "drill": "container-killed",
+      "expected": {
+        "status": "infrastructure_error",
+        "stage": "tests",
+        "category": "container_lost"
+      },
+      "observed": {
+        "status": "infrastructure_error",
+        "stage": "tests",
+        "category": "container_lost"
+      },
+      "containers_removed": true,
+      "containers": 1,
+      "as_expected": true
+    },
+    {
+      "drill": "docker-unavailable",
+      "expected": {
+        "status": "infrastructure_error",
+        "stage": "install",
+        "category": "docker_unavailable"
+      },
+      "observed": {
+        "status": "infrastructure_error",
+        "stage": "install",
+        "category": "docker_unavailable"
+      },
+      "containers_removed": true,
+      "containers": 0,
+      "as_expected": true
+    },
+    {
+      "drill": "commit-does-not-exist",
+      "expected": {
+        "status": "infrastructure_error",
+        "stage": "policy",
+        "category": "source_unavailable"
+      },
+      "observed": {
+        "status": "infrastructure_error",
+        "stage": "policy",
+        "category": "source_unavailable"
+      },
+      "containers_removed": true,
+      "containers": 0,
+      "as_expected": true
+    }
+  ]
+}

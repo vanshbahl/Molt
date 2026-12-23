@@ -21,13 +21,16 @@ from molt.parser import parse_source
 from molt.schema import parse_rule
 
 
+V3_ONLY = ("move_flag_into_dict", "remove_result_method")
+
+
 def bundle(*operations):
     return parse_rule(envelope(*operations))
 
 
 def envelope(*operations):
     return {
-        "schema_version": "molt.rule.v2", "bundle_id": "matrix", "bundle_version": "0.1.0",
+        "schema_version": "molt.rule.v3" if any(op["op"] in V3_ONLY for op in operations) else "molt.rule.v2", "bundle_id": "matrix", "bundle_version": "0.1.0",
         "applies_to": {"library": "lib", "old_version_range": "<2.0", "new_version_range": ">=2.0"},
         "operations": list(operations),
     }
@@ -49,6 +52,10 @@ OPERATIONS = {
                      "name": "Thing", "new_name": "Gadget"}],
     "abstain": [{"op": "abstain", "id": "human", "target_call": "lib.call", "when_keyword_absent": "algorithms",
                  "reason": "a human must choose"}],
+    "flag": [{"op": "move_flag_into_dict", "id": "flag", "target_call": "lib.call", "keyword": "verify",
+              "positional_parameters": ["a", "key", "verify", "algs", "options"], "dict_keyword": "options", "dict_key": "check"}],
+    "result": [{"op": "remove_result_method", "id": "result", "target_call": "lib.make", "method": "decode",
+                "allowed_arguments": ["utf-8", "ascii"]}],
 }
 OPERATIONS["bundle"] = [OPERATIONS[k][0] for k in ("rename", "import-rename", "move", "abstain")]
 RULES = {name: bundle(*ops) for name, ops in OPERATIONS.items()}
@@ -63,6 +70,7 @@ class Case:
     after: object = None  # None: the file must stay byte-identical
     abstentions: tuple = ()  # ((line, reason fragment), ...)
     path: str = "mod.py"
+    flagged_on_rerun: int = 0  # new abstentions when the migrated output is scanned again
 
     @property
     def source(self) -> bytes:
@@ -327,10 +335,142 @@ CASES = [
          "except New:\n    lib.call(1)\n", abstentions=((8, "a human must choose"),)),
     Case("nested-calls", "interacting operations", "move", "import lib\nlib.call(lib.call(flag=1), flag=2)\n",
          'import lib\nlib.call(lib.call(options={"check": 1}), options={"check": 2})\n'),
+    # --- flags that move into a dict ----------------------------------------
+    Case("flag-false-positional", "flags", "flag", "import lib\nlib.call(t, None, False)\n",
+         'import lib\nlib.call(t, None, options={"check": False})\n', flagged_on_rerun=1),
+    Case("flag-false-keyword-alias", "flags", "flag", "from lib import call as c\nc(t, verify=False)\n",
+         'from lib import call as c\nc(t, options={"check": False})\n', flagged_on_rerun=1),
+    Case("flag-true-names-later-positionals", "flags", "flag", "import lib\nlib.call(t, k, True, A)\n", "import lib\nlib.call(t, k, algs=A)\n"),
+    Case("flag-expression-without-options", "flags", "flag", "import lib\nlib.call(t, k, f(), g())\n",
+         'import lib\nlib.call(t, k, options=None if f() else {"check": False}, algs=g())\n', flagged_on_rerun=1),
+    Case("flag-expression-with-dict", "flags", "flag", "import lib\nlib.call(t, k, s.V, options={'exp': s.E}, x=1)\n",
+         "import lib\nlib.call(t, k, options={'exp': s.E} if s.V else {'check': False}, x=1)\n", flagged_on_rerun=1),
+    Case("flag-conditional-gets-parentheses", "flags", "flag", "import lib\nlib.call(t, verify=a if b else c)\n",
+         'import lib\nlib.call(t, options=None if (a if b else c) else {"check": False})\n', flagged_on_rerun=1),
+    Case("flag-local-options", "flags", "flag", "import lib\n\ndef f(t):\n    o = {'exp': 1}\n    return lib.call(t, k, s.V, options=o)\n",
+         "import lib\n\ndef f(t):\n    o = {'exp': 1}\n    return lib.call(t, k, options=o if s.V else {\"check\": False})\n", flagged_on_rerun=1),
+    Case("flag-in-fstring", "flags", "flag", "import lib\nx = f\"{lib.call(t, verify=False)}\"\n",
+         "import lib\nx = f\"{lib.call(t, options={'check': False})}\"\n", flagged_on_rerun=1),
+    Case("flag-already-new-signature", "flags", "flag", "import lib\nlib.call(t, k, ['X'])\nlib.call(t, k, options={'exp': 1})\n"),
+    Case("flag-other-callee", "flags", "flag", "import lib\nlib.other(t, k, False)\ncall(t, k, False)\n"),
+    Case("flag-dict-sets-key", "flags", "flag", "import lib\nlib.call(t, verify=True, options={'check': False})\nlib.call(t, options={'check': x})\n",
+         abstentions=((2, "already sets 'check'"), (3, "may set 'check' to a false value"))),
+    Case("flag-false-with-options", "flags", "flag", "import lib\nlib.call(t, verify=False, options={'exp': True})\n",
+         abstentions=((2, "ignore options"),)),
+    Case("flag-opaque-options", "flags", "flag", "import lib\nlib.call(t, k, V, options=o)\nlib.call(t, k, True, options=s.o)\n",
+         abstentions=((2, "not a dict literal"), (3, "not a dict literal"))),
+    Case("flag-local-options-changed", "flags", "flag",
+         "import lib\n\ndef f(t):\n    o = {}\n    o['check'] = 0\n    lib.call(t, k, V, options=o)\n\ndef g(t, o={}):\n    lib.call(t, k, V, options=o)\n"
+         "\ndef h(t):\n    o = {}\n    if t:\n        o = x\n    lib.call(t, k, V, options=o)\n",
+         abstentions=((6, "not a dict literal"), (9, "not a dict literal"), (15, "not a dict literal"))),
+    Case("flag-apart-from-options", "flags", "flag", "import lib\nlib.call(t, verify=s.V, x=1, options={})\nlib.call(t, options={}, verify=s.V)\n",
+         abstentions=((2, "evaluation order"), (3, "evaluation order"))),
+    Case("flag-options-with-call", "flags", "flag", "import lib\nlib.call(t, verify=V, options={'exp': f()})\n",
+         abstentions=((2, "no longer run"),)),
+    Case("flag-odd-constant", "flags", "flag", "import lib\nlib.call(t, k, 0)\n", abstentions=((2, "constant other than"),)),
+    Case("flag-unpacking", "flags", "flag", "import lib\nlib.call(*a)\nlib.call(t, **k)\n",
+         abstentions=((2, "unpacking"), (3, "unpacking"))),
+    Case("flag-partial-and-star", "flags", "flag", "from functools import partial\nimport lib\npartial(lib.call, verify=False)\n",
+         abstentions=((3, "passed as a value"),)),
+    Case("flag-star-import", "flags", "flag", "from lib import *\ncall(t, verify=False)\n", abstentions=((2, "star import"),)),
+    # Found by review: each of these was once edited and accepted a bad token, or was missed.
+    Case("flag-expression-with-key-true", "flags", "flag", "import lib\nlib.call(t, verify=V, options={'check': True})\nlib.call(t, verify=True, options={'check': True})\n",
+         "import lib\nlib.call(t, verify=V, options={'check': True})\nlib.call(t, options={'check': True})\n", abstentions=((2, "already sets 'check'"),)),
+    Case("flag-loop-changes-flag", "flags", "flag", "import lib\n\ndef f(ts):\n    o = {'a': 1}\n    for t, v in ts:\n        lib.call(t, k, v, options=o)\n",
+         abstentions=((6, "not a dict literal"),)),
+    Case("flag-loop-attribute-may-change", "flags", "flag",
+         "import lib\nimport cfg\n\ndef f(ts, s):\n    o = {'a': 1}\n    for t in ts:\n        lib.call(t, k, s.V, options=o)\n"
+         "\ndef g(ts):\n    o = {'a': 1}\n    while ts:\n        lib.call(ts, k, cfg.W, options=o)\n        cfg.W = 0\n",
+         abstentions=((7, "not a dict literal"), (12, "not a dict literal"))),
+    Case("flag-loop-same-flag", "flags", "flag",
+         "import lib\nimport cfg\nfrom cfg import W\n\ndef f(ts):\n    o = {'a': 1}\n    for t in ts:\n        lib.call(t, k, not W, options=o)\n"
+         "\ndef g(ts):\n    o = {'a': 1}\n    for t in ts:\n        lib.call(t, k, cfg.V, options=o)\n",
+         "import lib\nimport cfg\nfrom cfg import W\n\ndef f(ts):\n    o = {'a': 1}\n    for t in ts:\n        lib.call(t, k, options=o if not W else {\"check\": False})\n"
+         "\ndef g(ts):\n    o = {'a': 1}\n    for t in ts:\n        lib.call(t, k, options=o if cfg.V else {\"check\": False})\n", flagged_on_rerun=2),
+    Case("flag-loop-local-flag", "flags", "flag",  # a list that grows, a global set elsewhere, a generator's outer variable
+         "import lib\n\ndef f(ts):\n    seen = []\n    o = {'a': 1}\n    for t in ts:\n        seen.append(lib.call(t, k, not seen, options=o))\n"
+         "\ndef put(x):\n    global V\n    V = x\n\ndef g(ts):\n    o = {'a': 1}\n    for t in ts:\n        put(t)\n        lib.call(t, k, V, options=o)\n"
+         "\ndef h(ts):\n    def gen():\n        o = {'a': 1}\n        for t in ts:\n            yield lib.call(t, k, v, options=o)\n    for v in ts:\n        next(gen())\n",
+         abstentions=((7, "not a dict literal"), (17, "not a dict literal"), (23, "not a dict literal"))),
+    Case("flag-loop-imported-flag-touched", "flags", "flag",  # the file itself changes, or may change, what it imported
+         "import lib\nimport cfg\nfrom cfg import W\n" + "".join(
+             f"\ndef f{i}(ts):\n    o = {{'a': 1}}\n    for t in ts:\n        lib.call(t, k, {flag}, options=o)\n        {then}\n"
+             for i, (flag, then) in enumerate([("not W", "W.append(t)"), ("not cfg.S", "cfg.S.append(t)"), ("cfg.V", "cfg.reload()"),
+                                               ("cfg.X", "setattr(cfg, 'X', 0)"), ("cfg.Y", "cfg.Y[1] = 0"), ("cfg.W", "W.pop()"),
+                                               ("cfg.A", "run(cfg.flip)"), ("cfg.B", "flip()"), ("cfg.C", "cfg.__dict__['C'] = 0"), ("cfg.D", "s += [t]")])),
+         abstentions=tuple((n, "not a dict literal") for n in range(8, 63, 6))),
+    Case("flag-loop-imported-flag-read", "flags", "flag",  # reading it elsewhere does no harm
+         "import lib\nfrom cfg import C\n\ndef f(ts):\n    o = {'a': 1}\n    for t in ts:\n        if C.V and t:\n            lib.call(t, k, C.V, options=o, x=C.X)\n    lib.call(t, k, C.V)\n    C.handle(t)\n",
+         "import lib\nfrom cfg import C\n\ndef f(ts):\n    o = {'a': 1}\n    for t in ts:\n        if C.V and t:\n            lib.call(t, k, options=o if C.V else {\"check\": False}, x=C.X)\n"
+         "    lib.call(t, k, options=None if C.V else {\"check\": False})\n    C.handle(t)\n", flagged_on_rerun=2),
+    Case("flag-options-nonlocal", "flags", "flag",
+         "import lib\n\ndef f(t):\n    o = {}\n    def a():\n        def b():\n            nonlocal o\n            o = {'check': True}\n        b()\n    a()\n    lib.call(t, k, V, options=o)\n",
+         abstentions=((11, "not a dict literal"),)),
+    Case("flag-absent-key-off", "flags", "flag",
+         "import lib\nO = {'check': False}\nlib.call(t, options=O)\nlib.call(t, options=dict(check=False))\nlib.call(t, options={'check': x} if c else None)\n"
+         "lib.call(t, options={'ch' 'eck': 0})\nlib.call(t, options={**{'check': False}})\n\ndef f(ts):\n    p = {}\n    p['check'] = False\n    for t in ts:\n        lib.call(t, options=p)\n"
+         "\nlib.call(t, options={'check': True})\nlib.call(t, options=dict(check=True))\nlib.call(t, options=p)\n",
+         abstentions=tuple((n, "may set 'check' to a false value") for n in (3, 4, 5, 6, 7, 13))),
+    Case("flag-absent-key-off-indirect", "flags", "flag",
+         "import lib\nA = {'check': False}\nB = A\nlib.call(t, options=B)\nlib.call(t, options={**A, 'x': 1})\nlib.call(t, options=E | A)\nC = {}\nC.update(check=False)\nlib.call(t, options=C)\n"
+         "D = {}\nD.setdefault('check', x)\nlib.call(t, options=D)\nE = {}\nE |= {'check': 0}\nlib.call(t, options=E)\n"
+         "\nclass K:\n    OPT = {'check': False}\n    def f(self):\n        self.o['check'] = False\n        lib.call(t, options=self.OPT)\n        lib.call(t, options=self.o)\n        lib.call(t, options=self.p)\n",
+         abstentions=tuple((n, "may set 'check' to a false value") for n in (4, 5, 6, 9, 12, 15, 21, 22))),
+    Case("flag-absent-key-off-stored", "flags", "flag",
+         "import lib\n\nclass K:\n    def f(self):\n        self.a: dict = {'check': False}\n        self.b |= {'check': False}\n        lib.call(t, options=self.a)\n        lib.call(t, options=self.b)\n"
+         "\nC = {}\nC['x'] = {'check': False}\nlib.call(t, options=C['x'])\nN = {'x': {}}\nN['x']['check'] = False\nlib.call(t, options=N['x'])\nA = {'check': False}\nU = {}\nU.update(A)\nlib.call(t, options=U)\n"
+         "for o in ({}, A):\n    lib.call(t, options=o)\nfor n, p in ((1, A),):\n    lib.call(t, options=p)\n",
+         abstentions=tuple((n, "may set 'check' to a false value") for n in (7, 8, 12, 15, 19, 21, 23))),
+    Case("flag-absent-unrelated-local", "flags", "flag",  # another function's variable says nothing about self.o
+         "import lib\n\ndef peek():\n    o = {'check': False}\n    return o\n\nclass K:\n    def f(self):\n        self.o = {'exp': 1}\n        lib.call(t, options=self.o)\n"),
+    Case("flag-is-a-list-variable", "flags", "flag", "import lib\nALGS = ['X']\nlib.call(t, k, ALGS)\nlib.call(t, k, ALGS, {'exp': 1})\n"),
+    Case("flag-from-a-list", "flags", "flag", "import lib\nfor v in (a, b):\n    lib.call(t, k, v)\n",
+         'import lib\nfor v in (a, b):\n    lib.call(t, k, options=None if v else {"check": False})\n', flagged_on_rerun=1),
+    Case("flag-filled-by-later-argument", "flags", "flag", "import lib\n\ndef f(self, seen):\n    lib.call(t, k, self.keys, self.load())\n    lib.call(t, k, seen, seen.append(1))\n    lib.call(t, k, not seen, seen.append(1))\n",
+         "import lib\n\ndef f(self, seen):\n    lib.call(t, k, self.keys, self.load())\n    lib.call(t, k, seen, seen.append(1))\n    lib.call(t, k, options=None if not seen else {\"check\": False}, algs=seen.append(1))\n",
+         abstentions=((4, "may change the object"), (5, "may change the object")), flagged_on_rerun=1),
+    Case("flag-comment-in-value", "flags", "flag", "import lib\nlib.call(t, verify=(  # unsigned\n    False))\nlib.call(t, verify  # c\n    =V, options={})\n",
+         abstentions=((2, "comment inside the verify argument"), (4, "comment inside the verify argument"))),
+    Case("flag-options-set-inside-loop", "flags", "flag", "import lib\n\ndef f(ts):\n    for t, v in ts:\n        o = {'a': 1}\n        lib.call(t, k, v, options=o)\n",
+         "import lib\n\ndef f(ts):\n    for t, v in ts:\n        o = {'a': 1}\n        lib.call(t, k, options=o if v else {\"check\": False})\n", flagged_on_rerun=1),
+    Case("flag-options-alias", "flags", "flag",
+         "import lib\n\ndef f(t):\n    o = a = {}\n    a['check'] = 0\n    lib.call(t, k, V, options=o)\n\ndef g(t):\n    fill(o := {})\n    lib.call(t, k, V, options=o)\n",
+         abstentions=((6, "not a dict literal"), (10, "not a dict literal"))),
+    Case("flag-options-by-locals", "flags", "flag", "import lib\n\ndef f(t):\n    o = {}\n    locals()['o']['check'] = 0\n    lib.call(t, k, V, options=o)\n",
+         abstentions=((6, "not a dict literal"),)),
+    Case("flag-options-maybe-unset", "flags", "flag", "import lib\n\ndef f(t):\n    if V:\n        o = {}\n    lib.call(t, k, V, options=o)\n",
+         abstentions=((6, "not a dict literal"),)),
+    Case("flag-later-walrus", "flags", "flag", "import lib\nlib.call(t, k, V, a := [1])\n",
+         'import lib\nlib.call(t, k, options=None if V else {"check": False}, algs=(a := [1]))\n', flagged_on_rerun=1),
+    Case("flag-fits-no-signature", "flags", "flag", "import lib\nlib.call(t, k, '', algs=A)\n", abstentions=((2, "neither the old signature"),)),
+    Case("flag-handed-over", "flags", "flag", "import lib\npool.submit(lib.call, t, k, False)\npool.submit(lib.call, t, k)\npool.submit(lib.call, t, k, ['X'])\n",
+         abstentions=((2, "passed as a value"),)),
+    Case("flag-echoing-fstring", "flags", "flag", "import lib\nx = f'{lib.call(t, verify=False)=}'\n", abstentions=((2, "prints its source text"),)),
+    Case("flag-comment-kept", "flags", "flag", "import lib\nlib.call(\n    t,\n    verify=s.V,  # see SEC-1\n    options={'e': 1},  # e\n)\n",
+         "import lib\nlib.call(\n    t,\n    # see SEC-1\n    options={'e': 1} if s.V else {'check': False},  # e\n)\n", flagged_on_rerun=1),
+    Case("result-method-parentheses", "results", "result", "import lib\n\ndef f(p):\n    x = (lib.make\n    (p).decode)()\n    return(lib.make(p).decode)()\n",
+         "import lib\n\ndef f(p):\n    x = (lib.make\n    (p))\n    return(lib.make(p))\n"),
+    Case("result-indirect", "results", "result",
+         "import lib\n(lib.make(p) if c else d).decode()\n(lib.make(p) or d).decode()\n(x := lib.make(p)).decode()\ny, z = lib.make(p), 1\ny.decode()\n"
+         "\ndef f(v=lib.make(p)):\n    return v.decode()\n",
+         abstentions=((2, "may be the result"), (3, "may be the result"), (4, "may be the result"), (6, "may hold"), (9, "may hold"))),
+    Case("result-echoing-fstring", "results", "result", "import lib\nx = f'{lib.make(p).decode()=}'\n", abstentions=((2, "prints its source text"),)),
+    # --- method calls on a result --------------------------------------------
+    Case("result-method", "results", "result", "import lib\nx = lib.make(p).decode()\ny = lib.make(p).decode('utf-8')\n",
+         "import lib\nx = lib.make(p)\ny = lib.make(p)\n"),
+    Case("result-method-nested", "results", "result", "import lib\nlib.make(lib.make(p).decode()).decode()\n", "import lib\nlib.make(lib.make(p))\n"),
+    Case("result-method-own-line", "results", "result", "import lib\nx = (lib.make(p)\n     .decode())\n", "import lib\nx = (lib.make(p))\n"),
+    Case("result-method-comment", "results", "result", "import lib\nx = (lib.make(p)  # why\n     .decode())\n",
+         abstentions=((2, "comment"),)),
+    Case("result-method-arguments", "results", "result", "import lib\nlib.make(p).decode('utf-16')\nlib.make(p).decode('ascii', 'ignore')\n",
+         abstentions=((2, "arguments the rule does not list"), (3, "arguments the rule does not list"))),
+    Case("result-in-variable", "results", "result", "import lib\nx = lib.make(p)\nx.decode()\nf = lib.make(p).decode\n",
+         abstentions=((3, "may hold the result"), (4, "is not called here"))),
+    Case("result-unrelated", "results", "result", "import lib\nraw.decode()\nlib.other(p).decode()\nlib.make(p).strip()\n"),
 ]
 
 # Roadmap Phase 2 list, plus the situations change_import adds.
-REQUIRED_CATEGORIES = {
+REQUIRED_CATEGORIES = {"flags", "results",
     "import aliases", "dotted imports", "local shadowing", "conditional imports", "relative imports/re-exports", "star imports",
     "unrelated same-named calls", "receiver ambiguity", "positional/keyword arguments", "*args/**kwargs", "already-migrated code",
     "multiline formatting", "comments", "encoding/newlines", "interacting operations",
@@ -372,7 +512,7 @@ def test_exact_patch_or_documented_abstention(case, tmp_path):
 def test_second_application_changes_nothing(case, tmp_path):
     out, result = run(case, tmp_path, source=case.expected)
     assert out == case.expected and result.summary["changed"] == 0
-    assert result.summary["abstained"] == len(case.abstentions)
+    assert result.summary["abstained"] == len(case.abstentions) + case.flagged_on_rerun
 
 
 def matrix_repository(root):

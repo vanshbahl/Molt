@@ -1,6 +1,6 @@
 # Molt engine 0.2
 
-A deterministic, LibCST-based engine that applies one validated `molt.rule.v2` bundle to one Python repository and verifies the result. No model calls, no fuzzy matching. Rule language: [RULE_SPEC.md](RULE_SPEC.md).
+A deterministic, LibCST-based engine that applies one validated `molt.rule.v2` or `v3` bundle to one Python repository and verifies the result. No model calls, no fuzzy matching. Rule language: [RULE_SPEC.md](RULE_SPEC.md).
 
 ## Flow
 

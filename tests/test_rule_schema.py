@@ -8,7 +8,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from molt.models import ReplaceCall, RenameSymbol, TypedValue
-from molt.schema import RuleValidationError, canonical_json, load_rule, parse_rule, rule_sha256, validate_rule
+from molt.schema import RuleValidationError, canonical_json, load_rule, load_schema, parse_rule, rule_sha256, validate_rule
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RULE_PATH = REPO_ROOT / "migrations" / "pyjwt-1-to-2" / "rule.json"
@@ -223,3 +223,97 @@ def test_typed_value_variants_accepted():
         data = copy.deepcopy(reference())
         data["operations"].append({"op": "add_argument", "id": "v", "target_call": "jwt.encode", "arg_name": "x", "value": value})
         assert validate_rule(data) == [], value
+
+
+# --- molt.rule.v3 -----------------------------------------------------------
+
+WIDE = REPO_ROOT / "migrations" / "pyjwt-1-to-2" / "rule_wide.json"
+
+
+def wide():
+    return json.loads(WIDE.read_text(encoding="utf-8"))
+
+
+def test_v3_schema_is_packaged_and_only_adds_to_v2():
+    registered = (REPO_ROOT / "experiments" / "rule_schema_v3.json").read_bytes()
+    assert (REPO_ROOT / "src" / "molt" / "rule_schema_v3.json").read_bytes() == registered
+    old, new = load_schema(), load_schema("molt.rule.v3")
+    Draft202012Validator.check_schema(new)
+    old_ops, new_ops = ({b["if"]["properties"]["op"]["const"]: b["then"] for b in s["$defs"]["operation"]["allOf"]} for s in (old, new))
+    assert set(new_ops) - set(old_ops) == {"remove_result_method", "move_flag_into_dict"}
+    added = {k: set(new_ops[k]["properties"]) - set(old_ops[k]["properties"]) for k in old_ops}
+    positions = {"positional_parameters"}
+    assert {k: v for k, v in added.items() if v} == {
+        "abstain": positions | {"unless_argument_false"}, "replace_call": positions, "rename_argument": positions, "add_argument": positions}
+    assert all(new_ops[k]["properties"][name] == old_ops[k]["properties"][name] and new_ops[k]["required"] == old_ops[k]["required"]
+               for k in old_ops for name in old_ops[k]["properties"])
+
+
+def test_every_v2_rule_is_also_a_v3_rule():
+    assert validate_rule({**reference(), "schema_version": "molt.rule.v3"}) == []
+
+
+def test_v2_rejects_the_v3_operations():
+    issues = " ".join(map(str, validate_rule({**wide(), "schema_version": "molt.rule.v2"})))
+    assert "move_flag_into_dict" in issues and "remove_result_method" in issues
+
+
+V3_INVALID = {
+    "flag not in the signature": lambda ops: ops[5].update(positional_parameters=["jwt", "key", "options"]),
+    "dict not in the signature": lambda ops: ops[5].update(positional_parameters=["jwt", "key", "verify"]),
+    "flag is the dict": lambda ops: ops[5].update(keyword="options"),
+    "exemption without a move": lambda ops: ops.pop(5),
+    "exemption after the move": lambda ops: ops.append(ops.pop(4)),
+    "exemption for another flag": lambda ops: ops[4].update(unless_argument_false="key"),
+    "exemption without positions": lambda ops: ops[4].pop("positional_parameters"),
+    "positions without the keyword": lambda ops: ops[4].update(positional_parameters=["jwt", "key", "verify"]),
+    "two moves of one flag": lambda ops: ops.append({**ops[5], "id": "again"}),
+    "reserved method name": lambda ops: ops[6].update(method="class"),
+    "options edited after the flag": lambda ops: ops.append(ops.pop(3)),
+    "argument removed after the flag": lambda ops: ops.append(
+        {"op": "remove_argument", "id": "x", "target_call": "jwt.decode", "arg_name": "algorithms"}),
+    "something between exemption and move": lambda ops: ops.insert(5, ops.pop(3)),
+    "different parameter orders": lambda ops: ops[4].update(positional_parameters=["jwt", "key", "algorithms", "verify", "options"]),
+    "edit that ignores positions": lambda ops: ops[3].pop("positional_parameters"),
+    "target inside a renamed module": lambda ops: ops.insert(0, {
+        "op": "rename_symbol", "id": "x", "qualified_old_name": "jwt.api_jwt", "qualified_new_name": "jwt.api"}),
+    "two result methods": lambda ops: ops.append({**ops[6], "id": "again", "method": "strip"}),
+    "argument added after the flag": lambda ops: ops.append({
+        "op": "add_argument", "id": "x", "target_call": "jwt.decode", "arg_name": "algorithms",
+        "positional_parameters": ops[5]["positional_parameters"], "value": {"type": "str", "value": "HS256"}}),
+    "positional argument added before the flag": lambda ops: ops.insert(4, {
+        "op": "add_argument", "id": "x", "target_call": "jwt.decode", "arg_name": "algorithms",
+        "positional_parameters": ops[5]["positional_parameters"], "value": {"type": "str", "value": "HS256"}}),
+    "positional trigger of an edit": lambda ops: ops[3].update(
+        trigger_keyword="verify", argument_edits=[{**ops[3]["argument_edits"][0], "keyword": "verify"}]),
+    "keyword as a parameter name": lambda ops: [
+        op.update(positional_parameters=["class", *op["positional_parameters"][1:]]) for op in ops if "positional_parameters" in op],
+    "code as an argument": lambda ops: ops[6].update(allowed_arguments=[{"type": "code"}]),
+}
+
+
+@pytest.mark.parametrize("name", sorted(V3_INVALID))
+def test_unusable_v3_rules_are_rejected(name):
+    data = wide()
+    V3_INVALID[name](data["operations"])
+    assert validate_rule(data), name
+
+
+def test_positional_options_are_merged_not_duplicated():
+    from molt.engine import transform_source
+
+    out, sites = transform_source("import jwt\njwt.decode(t, k, True, A, {'verify_iat': False}, verify_expiration=E)\n", load_rule(WIDE))
+    assert out == "import jwt\njwt.decode(t, k, algorithms=A, options={'verify_iat': False, 'verify_exp': E})\n"
+    assert {s.decision for s in sites} == {"changed"}
+
+
+def test_missing_algorithms_exemption_covers_only_a_literal_false():
+    from molt.engine import transform_source
+
+    rule = load_rule(WIDE)
+    flagged = {}
+    for call in ("jwt.decode(t, k, False)", "jwt.decode(t, verify=False)", "jwt.decode(t, k)", "jwt.decode(t, k, V)", "jwt.decode(t, k, True)",
+                 "jwt.decode(t, k, V, None)", "jwt.decode(t, k, algorithms=[])", "jwt.decode(t, k, True, A)", "jwt.decode(t, k, False, **o)", "jwt.decode(t, options={'verify_signature': False})"):
+        sites = transform_source(f"import jwt\n{call}\n", rule)[1]
+        flagged[call] = any(s.op_id == "decode-missing-algorithms" for s in sites)
+    assert [c for c, f in flagged.items() if not f] == ["jwt.decode(t, k, False)", "jwt.decode(t, verify=False)", "jwt.decode(t, k, True, A)"]
