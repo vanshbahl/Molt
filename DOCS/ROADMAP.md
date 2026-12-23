@@ -117,7 +117,7 @@ Evaluate **1, 2, 3, and 5 total proposals**, including the initial proposal, dur
 
 Use paired prefixes of the same development proposal trajectory where possible, selecting among candidates available at each budget; this avoids confounding budget with unrelated initial generations. Count malformed outputs, refusals, formatting retries, and every model request. Exposed reasoning/output limits, context, elapsed time, and transport retries must also be capped. Charge billed failures. Register independent generation replicate counts against pilot costs; repeated application of one rule is not a generation replicate.
 
-Repair changes rule data only. Reapply every candidate from clean trees to the full development set; never edit the engine, tests, pins, or repository files inside the repair loop. Freeze candidate selection: policy/schema validity, development repository success, fewer audited/fixture unsafe edits, fewer abstentions, then earliest proposal. Required safety fixtures must pass; no eligible rule yields a failed-rule artifact. Save the untouched initial proposal for C even when D later succeeds. Human repairs and manual prototypes are labeled diagnostics, not autonomous results.
+Repair changes rule data only. Reapply every candidate from clean trees to the full development set; never edit the engine, tests, pins, or repository files inside the repair loop. Freeze candidate selection: policy/schema validity, development repository success, fewer audited/fixture unsafe edits, fewer abstentions (flags on sites labelled for a person excepted, protocol §5), then earliest proposal. Required safety fixtures must pass; no eligible rule yields a failed-rule artifact. Save the untouched initial proposal for C even when D later succeeds. Human repairs and manual prototypes are labeled diagnostics, not autonomous results.
 
 Measure paired development and held-out deltas for every replicate/migration, including repositories helped and harmed, overfitting, unchanged results, and rule costs. Direct and rule budgets need not have identical request counts; report practical cost–success sensitivity rather than claiming equal work from equal calls.
 
@@ -447,7 +447,7 @@ Pyright starts as a verifier. Its documented JSON output contains diagnostics, n
 | M2 — Reuse demonstrated | **Evidence complete, renames only** | One unchanged rule handled all 7 labelled required sites in 3 real repositories ([results](../experiments/reuse/results.json)), and no old-name error is left in their tests. It does not make any of the three pass by itself. |
 | M3 — Constrained inference | **Evidence complete, PyJWT only** | 2 of 2 unedited `claude-opus-5-6` rules are valid, pass the fixture and match the manual rule (protocol §12). One easy migration and two samples: not a success rate. |
 | M4 — Verification reproducible | **Partial** | Three repositories pass twice with the wide rule alone, one of them picked because it was expected to; a fourth passes 104 of 113 tests ([protocol §22](../experiments/protocol.md)). The [live failure drills](../experiments/verification/drills.json) are done. Needs a person to confirm the [failure causes](../experiments/verification/failure_causes.md). |
-| M5 — Repair policy resolved | **Ready, needs a decision** | Safety fixtures are frozen and the loop ran against the container harness with hand-written rules. No repair prompt has been sent to a model. The registered success rule cannot separate budgets on PyJWT and [needs a decision](../experiments/repair/README.md). |
+| M5 — Repair policy resolved | **Ready, needs approval** | Safety fixtures are frozen, the success rule is amended (protocol §5, rule 5) and the loop ran against the container harness with hand-written rules. No repair prompt has been sent to a model. A live run needs a person to [approve the evidence packet](../experiments/repair/README.md). |
 | M6 — Dataset frozen | **Tooling only** | No repository is screened or admitted. A [candidate list](../experiments/screening/README.md) of 29 families is ready for screening. |
 | M7 — Baselines ready | **Tooling only** | Arms C, E and F [ran on the development repositories](../experiments/smoke/README.md) in the harness. A and B cannot use the Claude client yet, and D needs a repaired rule. |
 | M8 — Held-out run | **Not started** | Needs M5–M7. |
@@ -487,7 +487,7 @@ An undeclared feasibility-only pilot is not a completed V1 study; a three-migrat
 
 1. **Close M4.** A person fills in the last column of [failure_causes.md](../experiments/verification/failure_causes.md).
 2. **Run Phase 6 screening** from the [candidate list](../experiments/screening/README.md) under protocol §§15–16, after §16 is reviewed and the task is chosen. None of the four development repositories was found by that procedure.
-3. **Run the M5 repair sweep**, after the [§5 decision](../experiments/repair/README.md).
+3. **Run the M5 repair sweep**, after [approving the evidence packet](../experiments/repair/README.md).
 
 ## Decision status after this documentation pass
 

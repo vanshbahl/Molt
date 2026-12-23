@@ -5,7 +5,8 @@
     .venv/bin/python experiments/repair/run_sweep.py --source-root DIR --out-dir DIR --dry-run
 
 A live sweep is refused until experiments/repair/sweep_approval.json says that a
-person approved protocol section 5 and the evidence packet, by hash. DIR holds
+person approved protocol section 5, the evidence packet, the safety fixtures and
+the site labels, by hash. DIR holds
 one clean clone per repo_id, as made by experiments/reuse/run_reuse.py.
 """
 
@@ -27,6 +28,7 @@ from molt.inference.generate import write_immutable_json  # noqa: E402
 from molt.inference.usage import UsageLedger  # noqa: E402
 from molt.repair.controller import DevelopmentRepo, RepairConfig, RepairController  # noqa: E402
 from molt.repair.fixtures import load_safety_fixtures  # noqa: E402
+from molt.repair.labels import load_human_decisions  # noqa: E402
 from molt.repair.sweep import run_sweep  # noqa: E402
 from molt.verification import DockerBackend, GitSource, Verifier  # noqa: E402
 
@@ -34,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 EXPERIMENTS = HERE.parent
 PACKET, FIXTURES, APPROVAL = HERE / "evidence_packet_wide.md", HERE / "pyjwt_safety_fixtures.json", HERE / "sweep_approval.json"
 MANIFESTS = ROOT / "benchmarks" / "pyjwt-1-to-2" / "manifests"
+LABELS = MANIFESTS.parent / "site_labels_wide.json"
 RULES = ROOT / "migrations" / "pyjwt-1-to-2"
 REPLICATES = 2
 
@@ -49,7 +52,8 @@ def approval_problem(path: Path = APPROVAL) -> str:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not str(data.get("approved_by") or "").strip():
         return f"{path.name} names no approver"
-    for key, file in (("protocol_sha256", EXPERIMENTS / "protocol.md"), ("packet_sha256", PACKET), ("fixtures_sha256", FIXTURES)):
+    for key, file in (("protocol_sha256", EXPERIMENTS / "protocol.md"), ("packet_sha256", PACKET), ("fixtures_sha256", FIXTURES),
+                      ("labels_sha256", LABELS)):
         if data.get(key) != sha256(file):
             return f"{file.name} is not the version that was approved"
     return ""
@@ -76,7 +80,9 @@ def main(argv=None) -> int:
         print(f"[BLOCKED] {problem}", file=sys.stderr)
         return 2
     packet = load_markdown_packet(PACKET, EXPERIMENTS / "rule_schema_v3.json", migration_id="pyjwt-1-to-2")
-    repos = [DevelopmentRepo(json.loads(p.read_text()), args.source_root / p.stem) for p in sorted(MANIFESTS.glob("*.json"))]
+    decisions = load_human_decisions(LABELS, "pyjwt-1-to-2")
+    repos = [DevelopmentRepo(json.loads(p.read_text()), args.source_root / p.stem, decisions[p.stem])
+             for p in sorted(MANIFESTS.glob("*.json"))]
     model = load_model_config(EXPERIMENTS / "claude_config.json")
     client = None if args.dry_run else ClaudeCodeClient(model, usage_credits_off=args.confirm_usage_credits_off)
     trajectories = []
@@ -98,7 +104,8 @@ def main(argv=None) -> int:
             e = c["evaluation"] or {}
             print(f"replicate {t['replicate']} proposal {c['proposal_index']}: {c['proposal']['outcome']}, eligible {c['eligible']}")
             for r in e.get("repositories", []):
-                print(f"  {r['repo_id']}: tests {r['verification']['status']}, abstained {r['sites_summary']['abstained']}, "
+                print(f"  {r['repo_id']}: tests {r['verification']['status']}, abstained {r['sites_summary']['abstained']} "
+                      f"({r['human_decisions']['excused_abstentions']} excused), "
                       f"counts as success {r['verified_success']}")
     if not args.dry_run:
         result = run_sweep(trajectories)

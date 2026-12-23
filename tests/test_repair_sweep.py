@@ -23,7 +23,7 @@ def trajectory(replicate, successes, *, repos=10, source="live_api", safe=SAFE, 
         "development_set": [{"repo_id": i} for i in ids], "safety_fixtures": [{"fixture_id": "f"}],
         "candidates": [{"evaluation": {"repositories": [{"repo_id": i, "verified_success": n < initial}
                                                         for n, i in enumerate(ids)]}}],
-        "prefixes": {str(b): {"complete": True, "verified_successes": s, "requests": b,
+        "prefixes": {str(b): {"complete": True, "verified_successes": s, "requests": b, "excused_abstentions": 2,
                               "successful_repo_ids": ids[:s], "required_fixtures": "pass" if safe[b] else "not_run"}
                      for b, s in successes.items()},
     }
@@ -59,6 +59,7 @@ def test_sweep_sums_replicates_and_reports_requests():
     result = sweep.run_sweep([trajectory(2, {1: 2, 2: 6, 3: 7, 5: 8}), trajectory(1, {1: 3, 2: 7, 3: 8, 5: 8})])
     assert result["n_dev_runs"] == 20 and result["tolerance"] == 2 and result["threshold"] == 14
     assert [r["verified_successes"] for r in result["budgets"]] == [5, 13, 15, 16]
+    assert {r["excused_abstentions"] for r in result["budgets"]} == {2 * result["replicates"]}
     assert result["selected_budget"] == 3 and result["responses_live"] is True and result["notes"] == []
     row = result["budgets"][2]
     assert row["requests"] == 6 and row["requests_per_success"] == 0.4 and row["marginal_successes"] == 2

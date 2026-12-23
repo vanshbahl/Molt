@@ -45,10 +45,12 @@ from ..inference.evidence import (
 from ..inference.generate import propose, write_immutable_json
 from ..inference.prompts import initial_turns, repair_turns, system_prompt, template_hashes
 from ..inference.usage import UsageLedger, strict_totals
+from ..parser import discover_python_files
 from ..schema import load_rule
 from ..verification.policy import patch_digest
 from ..verifier import copy_repo
 from .feedback import FeedbackLimits, build_feedback, source_snippets
+from .labels import excused_abstentions, lines_moved
 
 TRAJECTORY_SCHEMA = "molt.repair_trajectory.v1"
 VERIFICATION_SCHEMA = "molt.verification.v1"
@@ -60,7 +62,7 @@ SELECTION_ORDER = (
     "eligible: schema/semantic validity, no policy violation, every required safety fixture passes",
     "more verified development successes",
     "fewer unsafe fixture edits",
-    "fewer abstained sites",
+    "fewer abstained sites, not counting flags on sites labelled for a person",
     "earliest proposal",
 )
 
@@ -93,16 +95,25 @@ class RepairError(RuntimeError):
 
 @dataclass(frozen=True)
 class DevelopmentRepo:
-    """A development manifest and a clean checkout of its pinned commit."""
+    """A development manifest and a clean checkout of its pinned commit.
+
+    ``human_decisions`` lists the ``(file, line)`` sites labelled as a person's
+    decision. They affect scoring only and never reach the model or the verifier.
+    """
 
     manifest: dict
     tree: Path
+    human_decisions: tuple = ()
 
     def __post_init__(self):
         require_development_manifest(self.manifest)
         require_development_path(self.tree, f"tree of {self.manifest['repo_id']!r}")
         if not Path(self.tree).is_dir():
             raise ValueError(f"tree of {self.manifest['repo_id']!r} is not a directory: {self.tree}")
+        known = set(discover_python_files(self.tree)) if self.human_decisions else set()
+        for file, line in self.human_decisions:
+            if file not in known or not 1 <= line <= len(_read(Path(self.tree) / file).splitlines()):
+                raise ValueError(f"label {file}:{line} of {self.manifest['repo_id']!r} is not in a file the engine reads")
 
     @property
     def repo_id(self) -> str:
@@ -181,12 +192,20 @@ patch_sha256 = patch_digest  # one definition, so records and candidates always 
 def selection_key(candidate: dict) -> tuple:
     """Sort key for eligible candidates; the smallest is selected."""
     totals = candidate["evaluation"]["totals"]
-    return (-totals["verified_successes"], totals["unsafe_edits"], totals["abstained"], candidate["proposal_index"])
+    return (-totals["verified_successes"], totals["unsafe_edits"], _counted_abstentions(totals), candidate["proposal_index"])
+
+
+def _counted_abstentions(totals: dict) -> int:
+    return totals["abstained"] - totals["excused_abstentions"]
 
 
 def select_candidate(candidates: Iterable[dict]) -> Optional[dict]:
     """Best eligible candidate under SELECTION_ORDER, or None (a failed rule)."""
     return min((c for c in candidates if c["eligible"]), key=selection_key, default=None)
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="replace")
 
 
 def _now() -> str:
@@ -305,7 +324,7 @@ class RepairController:
             return BUDGET_REACHED
         if self.config.stop_when_unbeatable and candidate["eligible"]:
             totals = candidate["evaluation"]["totals"]
-            if (totals["verified_successes"], totals["unsafe_edits"], totals["abstained"]) == (len(self.repos), 0, 0):
+            if (totals["verified_successes"], totals["unsafe_edits"], _counted_abstentions(totals)) == (len(self.repos), 0, 0):
                 return UNBEATABLE
         return None
 
@@ -371,6 +390,7 @@ class RepairController:
                 "verified_successes": sum(r["verified_success"] for r in repos),
                 "changed": sum(r["sites_summary"]["changed"] for r in repos),
                 "abstained": sum(r["sites_summary"]["abstained"] for r in repos),
+                "excused_abstentions": sum(r["human_decisions"]["excused_abstentions"] for r in repos),
                 "unsafe_edits": sum(f["unsafe_edits"] for f in fixtures),
                 "policy_violations": violations,
                 "required_fixtures_pass": required_pass,
@@ -411,16 +431,31 @@ class RepairController:
         verification, retries = self._verify(repo, patch)
         success = verification["status"] == "success"
         # An abstained site or an unanalysed file that could hide one still needs a human (DOCS/ENGINE.md, "partial").
-        unresolved = result["summary"]["abstained"] + sum(bool(i.get("blocks_pass", True)) for i in result["file_issues"])
+        # Protocol section 5 (0.13.0) excuses only a declared abstention on a site labelled as a person's decision.
+        labelled_files = {f for f, _ in repo.human_decisions}
+        excused = excused_abstentions(result["sites"], repo.human_decisions,
+                                      {f for f in labelled_files if self._lines_moved(rule, repo, f)})
+        unresolved = result["summary"]["abstained"] - len(excused) + sum(bool(i.get("blocks_pass", True)) for i in result["file_issues"])
         return {
             "repo_id": repo.repo_id, "partition": repo.manifest["partition"], "commit_sha": repo.manifest["commit_sha"],
             "engine_error": engine_error, "engine_reason": result["reason"], "sites_summary": result["summary"], "sites": result["sites"],
             "file_issues": result["file_issues"], "patch": patch, "patch_sha256": patch_sha256(patch),
             "verification": verification, "infrastructure_retries": retries,
             "verification_success": success,
+            "human_decisions": {"labelled": [f"{f}:{n}" for f, n in repo.human_decisions],
+                                "flagged": sorted({f"{s['file']}:{s['line']}" for s in excused}),
+                                "excused_abstentions": len(excused)},
             "verified_success": success and engine_error is None and unresolved == 0,
             "source_snippets": source_snippets(Path(repo.tree), verification["stages"]),
         }
+
+    @staticmethod
+    def _lines_moved(rule: dict, repo: DevelopmentRepo, file: str) -> bool:
+        source = _read(Path(repo.tree) / file)
+        try:
+            return lines_moved(source, transform_source(source, load_rule(copy.deepcopy(rule)), file)[0])
+        except Exception:  # the crash itself is recorded by the application step; nothing is excused
+            return True
 
     def _verify(self, repo: DevelopmentRepo, patch: str, environment: str = "target") -> tuple:
         for retry in range(self.config.max_infrastructure_retries + 1):
@@ -506,6 +541,7 @@ class RepairController:
             "selected_rule_sha256": selected["rule_sha256"] if selected else None,
             "verified_successes": None if not complete else len(_successes(selected)) if selected else 0,
             "successful_repo_ids": sorted(_successes(selected)) if selected else [],
+            "excused_abstentions": selected["evaluation"]["totals"]["excused_abstentions"] if selected else 0,
             "required_fixtures": "pass" if selected else "not_run",
         }
 
@@ -527,6 +563,7 @@ class RepairController:
             "response_sources": sorted({p["source"] for p in used}), "verifier": self.verifier_label,
             "development_set": [{"repo_id": r.repo_id, "family_id": r.manifest["family_id"],
                                  "commit_sha": r.manifest["commit_sha"], "tree_sha256": self._trees[r.repo_id],
+                                 "human_decisions": [f"{f}:{n}" for f, n in r.human_decisions],
                                  "manifest_sha256": sha256_text(json.dumps(r.method_manifest, sort_keys=True))}
                                 for r in self.repos],
             "safety_fixtures": [asdict(f) for f in self.fixtures],

@@ -1,6 +1,6 @@
-# M5 repair sweep: ready, waiting for a decision
+# M5 repair sweep: ready, waiting for approval
 
-**No repair prompt has been sent to a model.** The parts below exist and are tested; the sweep itself needs a person to settle one rule first.
+**No repair prompt has been sent to a model.** The parts below exist and are tested; a person still has to approve the evidence packet.
 
 | Part | File | Status |
 | --- | --- | --- |
@@ -8,30 +8,28 @@
 | Evidence packet for the wide task | [evidence_packet_wide.md](evidence_packet_wide.md) | Draft, not registered |
 | Runner | [run_sweep.py](run_sweep.py) | Refuses a live run without `sweep_approval.json`. A [dry run](dry_run.json) with two hand-written rules went through the real container harness |
 
-## Decision needed: protocol §5, clarification 1
+## Success rule: amended at protocol 0.13.0
 
-§5 counts a repository as a success only if its tests pass **and the rule flagged nothing**. On PyJWT that cannot work as intended:
+§5 used to count a repository only if its tests passed **and the rule flagged nothing**. The best rule we know flags one `decode()` without `algorithms` in both `drf-jwt` and `social-core`, on purpose, because which algorithms to accept is a security decision. So those two could never count, and the highest known score was 1 of 4, too low to tell budgets apart.
 
-| Repository | Tests with the wide manual rule | Sites it flags on purpose | Success under §5 |
-| --- | --- | --- | --- |
-| `drf-jwt` | pass | 1 (`decode` without `algorithms`) | no |
-| `social-core` | pass | 1 (`decode` without `algorithms`) | no |
-| `pyapns2` | pass | 0 | yes |
-| `graphql-jwt` | 9 fail | 0 | no |
+Now a flag is excused if the site is labelled `human_decision` in [site_labels_wide.json](../../benchmarks/pyjwt-1-to-2/site_labels_wide.json), an `abstain` operation made the flag, and the rule did not also edit the site. If the rule adds or removes a line in that file, line numbers no longer match the labels and nothing in the file is excused. Protocol §5, rule 5 has the exact conditions.
 
-- The best rule we know scores 1 of 4. On the bounded task it scores 0, because that rule makes no test suite pass.
-- A rule that drops the flag scores 3 of 4, so the score rewards hiding the open security decision. The safety fixtures now make such a rule ineligible. That removes the reward, but the ceiling stays at 1 of 4.
-- With two replicates the best total is 2 and the tolerance is 1, so a budget with one success would be selected. The sweep would say almost nothing.
+| Repository | Tests with the wide manual rule | Flags, all on labelled sites | Success before | Success now |
+| --- | --- | --- | --- | --- |
+| `drf-jwt` | pass | 1 | no | **yes** |
+| `social-core` | pass | 1 | no | **yes** |
+| `pyapns2` | pass | 0 | yes | yes |
+| `graphql-jwt` | 9 fail | 0 | no | no |
 
-Options:
+- **This changed after seeing data.** It was chosen because of the table above. No model had been asked for a repair or for a wide rule.
+- The highest known score is now 3 of 4 per replicate, and 6 of 8 for two. The tolerance is still 1.
+- The bounded rule still scores 0, because no test suite passes with it.
+- A rule that never flags a labelled site is not penalised by this rule. The safety fixtures make a rule ineligible if it drops the flag on their two synthetic calls, which does not prove that it flags every labelled site.
+- The labels have one reviewer, who also wrote the rule.
+- `pyapns2` was picked because the manual rule was expected to work on it, so it makes the sweep easier than a random repository would.
 
-1. **Amend §5 (recommended).** A flag does not count against a repository if the site is labelled `human_decision` in [site_labels_wide.json](../../benchmarks/pyjwt-1-to-2/site_labels_wide.json). Any other flag still does. The ceiling becomes 3 of 4. This is a change after seeing data and must be recorded as one, although no model output has been seen.
-2. **Keep §5.** Run the sweep and report that it could not separate the budgets.
+## To run the sweep
 
-`pyapns2` was picked because the manual rule was expected to work on it, so it also makes the sweep easier than a random repository would.
-
-## To run the sweep after the decision
-
-1. Record the decision and the evidence packet in `experiments/protocol.md` as a dated amendment. If option 1 is chosen, the controller needs the matching change.
-2. Create `sweep_approval.json` with `approved_by`, `protocol_sha256`, `packet_sha256` and `fixtures_sha256`.
+1. Review [evidence_packet_wide.md](evidence_packet_wide.md) and register it in `experiments/protocol.md` as a dated amendment.
+2. Create `sweep_approval.json` with `approved_by`, `protocol_sha256`, `packet_sha256`, `fixtures_sha256` and `labels_sha256`.
 3. Check that usage credits are off in the Claude account, then run `run_sweep.py` with `--confirm-usage-credits-off`. It makes at most 10 model calls and stops at the first plan-limit warning.

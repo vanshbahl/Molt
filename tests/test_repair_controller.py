@@ -14,6 +14,8 @@ from molt.inference.client import ReplayClient, ReplayError
 from molt.inference.evidence import EvidencePacket, HeldOutAccessError
 from molt.inference.usage import UsageLedger
 from molt.repair import controller as rc
+from molt.repair import feedback as feedback_module
+from molt.repair.labels import lines_moved, load_human_decisions
 from molt.repair.sweep import SweepError, run_sweep
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -261,11 +263,12 @@ def test_policy_violation_is_ineligible(repos):
 
 
 def test_selection_order_is_lexicographic():
-    def cand(index, successes, unsafe, abstained, eligible=True):
+    def cand(index, successes, unsafe, abstained, eligible=True, labelled=0):
         return {"proposal_index": index, "eligible": eligible, "evaluation": {"totals": {
-            "verified_successes": successes, "unsafe_edits": unsafe, "abstained": abstained}}}
+            "verified_successes": successes, "unsafe_edits": unsafe, "abstained": abstained,
+            "excused_abstentions": labelled}}}
 
-    pool = [cand(1, 1, 0, 0), cand(2, 2, 1, 0), cand(3, 2, 0, 4), cand(4, 2, 0, 1), cand(5, 2, 0, 1),
+    pool = [cand(1, 1, 0, 0), cand(2, 2, 1, 0), cand(3, 2, 0, 4), cand(4, 2, 0, 3, labelled=2), cand(5, 2, 0, 1),
             cand(6, 9, 0, 0, eligible=False)]
     order = []
     while (best := rc.select_candidate(pool)):
@@ -279,6 +282,145 @@ def test_a_flagged_site_is_not_a_verified_success(repos):
     record = controller(repos, [flagged], budget=1).run()
     [a, b] = record["candidates"][0]["evaluation"]["repositories"]
     assert a["verified_success"] and b["verification_success"] and not b["verified_success"]
+
+
+ASK = {"op": "abstain", "id": "ask", "target_call": "jwt.decode", "reason": "human"}
+
+
+def with_labels(repos, *places):
+    """The same repositories; ``b`` gets the given (file, line) labels."""
+    return [repos[0], rc.DevelopmentRepo(repos[1].manifest, repos[1].tree, places)]
+
+
+def evaluate(repos, bundle):
+    evaluation = controller(repos, [bundle], budget=1, verify=FakeVerifier({1: "success", 2: "success"})).run()["candidates"][0]["evaluation"]
+    return evaluation["repositories"][1], evaluation["totals"]
+
+
+@pytest.mark.parametrize("ops, labels, excused", [
+    ((ASK,), [("app.py", 5)], True),  # a declared flag on the labelled site
+    ((ASK,), [("app.py", 4)], False),  # the label is for another line
+    ((ASK,), [], False),  # no label
+    ((ASK, MOVE), [("app.py", 5)], False),  # flagged and also edited
+    ((MOVE,), [("app.py", 5)], None),  # edited, never flagged: nothing to excuse
+])
+def test_only_a_flag_on_a_labelled_site_is_excused(repos, ops, labels, excused):
+    repo, totals = evaluate(with_labels(repos, *labels), rule(RENAME, *ops))
+    assert repo["verified_success"] is (excused is not False)
+    assert totals["excused_abstentions"] == len(repo["human_decisions"]["flagged"]) == int(excused is True)
+    assert repo["human_decisions"]["excused_abstentions"] == totals["excused_abstentions"]
+
+
+def test_an_edit_operation_that_gives_up_on_a_labelled_site_is_not_excused(repos):
+    (repos[1].tree / "app.py").write_text(SOURCES["b"].replace("verify_expiration=False", "**options"))
+    repo, _ = evaluate(with_labels(repos, ("app.py", 5)), rule(RENAME, MOVE))
+    assert repo["sites_summary"]["abstained"] == 1 and repo["human_decisions"]["flagged"] == [] and not repo["verified_success"]
+
+
+def test_an_excused_flag_does_not_hide_failing_tests_or_a_second_flag(repos):
+    labelled = with_labels(repos, ("app.py", 5))
+    record = controller(labelled, [rule(RENAME, ASK)], budget=1).run()  # the tests of b need MOVE
+    assert record["candidates"][0]["evaluation"]["repositories"][1]["verified_success"] is False
+    (repos[1].tree / "app.py").write_text(SOURCES["b"] + "\n\ndef h(t, s):\n    return jwt.decode(t, s)\n")
+    repo, totals = evaluate(with_labels(repos, ("app.py", 5)), rule(RENAME, ASK))
+    assert (totals["abstained"], totals["excused_abstentions"], repo["verified_success"]) == (2, 1, False)
+
+
+NO_ALGORITHMS = {"op": "abstain", "id": "no-alg", "target_call": "jwt.decode", "reason": "human", "when_keyword_absent": "algorithms"}
+
+
+def flagged_source(repos, source, bundle, *labels):
+    (repos[1].tree / "app.py").write_text(source)
+    repo, totals = evaluate(with_labels(repos, *labels), bundle)
+    return repo["verified_success"], totals["abstained"], totals["excused_abstentions"]
+
+
+def test_two_flags_on_one_labelled_call_are_both_excused(repos):
+    source = "import jwt\n\n\ndef g(t, s):\n    return jwt.decode(t, s)\n"
+    assert flagged_source(repos, source, rule(RENAME, ASK, NO_ALGORITHMS), ("app.py", 5)) == (True, 2, 2)
+
+
+def test_two_calls_on_one_line_need_two_labels(repos):
+    source = "import jwt\n\n\ndef g(t, s):\n    return jwt.decode(t, s), jwt.decode(s, t)\n"
+    assert flagged_source(repos, source, rule(RENAME, ASK), ("app.py", 5)) == (False, 2, 0)
+    assert flagged_source(repos, source, rule(RENAME, ASK), ("app.py", 5), ("app.py", 5)) == (True, 2, 2)
+
+
+def test_a_repeated_label_does_not_excuse_another_flag(repos):
+    source = "import jwt\n\n\ndef g(t, s):\n    return jwt.decode(t, s)\n\n\ndef h(t, s):\n    return jwt.decode(t, s)\n"
+    assert flagged_source(repos, source, rule(RENAME, ASK), ("app.py", 5), ("app.py", 5)) == (False, 2, 1)
+
+
+def test_nothing_is_excused_in_a_file_whose_lines_moved(repos, monkeypatch):
+    real = rc.transform_source
+
+    def shorter(source, bundle, name):
+        text, sites = real(source, bundle, name)
+        return (text.replace("\n\n", "\n", 1) if name == "app.py" else text), sites
+
+    monkeypatch.setattr(rc, "transform_source", shorter)
+    source = "import jwt\n\n\ndef g(t, s):\n    # one\n    a = jwt.decode(t, s)\n    return a\n"
+    assert flagged_source(repos, source, rule(RENAME, ASK), ("app.py", 6)) == (False, 1, 0)
+
+
+@pytest.mark.parametrize("after, moved", [
+    ("a\nB\nc\n", False), ("a\nc\n", True), ("a\nb\nx\nc\n", True), ("b\nc\nd\n", True)])
+def test_moved_lines_are_noticed_even_if_the_length_is_the_same(after, moved):
+    assert lines_moved("a\nb\nc\n", after) is moved
+
+
+def test_a_real_rule_that_joins_lines_excuses_nothing_below_them(repos):
+    source = ("import jwt\n\n\ndef f(t, s):\n    return jwt.decode(\n        t, s, algorithms=['HS256'],\n        verify_expiration=False,\n"
+              "        options={},\n    )\n\n\ndef g(t, s):\n    return jwt.decode(t, s)\n")
+    for ops in ((NO_ALGORITHMS, MOVE), (MOVE, NO_ALGORITHMS)):
+        (repos[1].tree / "app.py").write_text(source)
+        text = rc.transform_source(source, rc.load_rule(rule(*ops)), "app.py")[0]
+        assert lines_moved(source, text)
+        assert flagged_source(repos, source, rule(*ops), ("app.py", 13)) == (False, 1, 0)
+
+
+def test_an_excused_flag_does_not_keep_a_candidate_from_being_unbeatable(repos):
+    config = rc.RepairConfig(max_proposals=2, stop_when_unbeatable=True)
+    record = controller(with_labels(repos, ("app.py", 5)), [rule(RENAME, ASK), GOOD], config=config,
+                        verify=FakeVerifier({1: "success", 2: "success"})).run()
+    assert record["stop_reason"] == rc.UNBEATABLE
+
+
+def test_the_label_count_is_missing_from_every_summary_the_model_sees(repos):
+    verify = FakeVerifier({1: "success", 2: "success"})
+    record = controller(with_labels(repos, ("app.py", 5)), [rule(RENAME, ASK), ONLY_B, GOOD], budget=3, verify=verify).run()
+    packet = record["candidates"][2]["feedback"]["packet"]
+    assert packet["reference"]["proposal_index"] == 1 and record["candidates"][0]["evaluation"]["totals"]["excused_abstentions"] == 1
+    minimal = feedback_module._minimal(record["candidates"][0], rc.FeedbackLimits())
+    assert "excused" not in json.dumps([packet, minimal]) and minimal["development_summary"]["abstained"] == 1
+
+
+def test_labels_are_recorded_but_never_sent_to_the_model_or_the_verifier(repos):
+    verify = FakeVerifier()
+    record = controller(with_labels(repos, ("app.py", 5)), [rule(RENAME, ASK), GOOD], budget=2, verify=verify).run()
+    assert record["development_set"][1]["human_decisions"] == ["app.py:5"]
+    assert [record["prefixes"][b]["excused_abstentions"] for b in "12"] == [1, 0]
+    assert not any(w in json.dumps(record["candidates"][1]["feedback"]) for w in ("human_decision", "excused"))
+    assert "human_decision" not in json.dumps(verify.manifests)
+
+
+@pytest.mark.parametrize("place", [("gone.py", 1), ("app.py", 0), ("app.py", 99), ("./app.py", 5)])
+def test_a_label_that_is_not_in_the_tree_is_refused(repos, place):
+    with pytest.raises(ValueError, match="is not in a file the engine reads"):
+        with_labels(repos, place)
+
+
+def test_the_wide_labels_load_and_name_the_two_open_decisions(tmp_path):
+    path = REPO_ROOT / "benchmarks/pyjwt-1-to-2/site_labels_wide.json"
+    labels = load_human_decisions(path, "pyjwt-1-to-2")
+    assert {k: len(v) for k, v in labels.items()} == {"drf-jwt": 1, "graphql-jwt": 0, "pyapns2": 0, "social-core": 1}
+    with pytest.raises(ValueError, match="not a molt.site_labels.v1 file"):
+        load_human_decisions(path, "another-migration")
+    data = json.loads(path.read_text())
+    data["repositories"]["drf-jwt"]["human_decision"][0]["expected"] = "changed"
+    (tmp_path / "labels.json").write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="must be labelled 'abstained'"):
+        load_human_decisions(tmp_path / "labels.json", "pyjwt-1-to-2")
 
 
 @pytest.mark.parametrize("flag, blocks", [({"blocks_pass": True}, True), ({}, True), ({"blocks_pass": False}, False)])

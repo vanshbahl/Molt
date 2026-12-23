@@ -1,7 +1,8 @@
 {
   "schema": "molt.repair_dry_run.v1",
-  "note": "No model was asked. Proposal 1 is the bounded manual rule, proposal 2 the wide manual rule. It tests the loop and shows the highest score the known rules can reach under protocol section 5; it is not a repair result.",
-  "run_id": "20261223T113808Z-253d4d",
+  "note": "No model was asked. Proposal 1 is the bounded manual rule, proposal 2 the wide manual rule. It tests the loop and shows the highest score the known rules reach under protocol section 5 as amended at 0.13.0; it is not a repair result.",
+  "protocol_version": "0.13.0",
+  "run_id": "20261223T124158Z-4ae3d3",
   "response_sources": [
     "replay:test_recording"
   ],
@@ -15,24 +16,32 @@
           "repo_id": "drf-jwt",
           "tests": "test_failure",
           "abstained": 3,
+          "human_decisions_flagged": [
+            "src/rest_framework_jwt/blacklist/migrations/0002_add_token_id.py:14"
+          ],
           "verified_success": false
         },
         {
           "repo_id": "graphql-jwt",
           "tests": "test_failure",
           "abstained": 0,
+          "human_decisions_flagged": [],
           "verified_success": false
         },
         {
           "repo_id": "pyapns2",
           "tests": "test_failure",
           "abstained": 0,
+          "human_decisions_flagged": [],
           "verified_success": false
         },
         {
           "repo_id": "social-core",
           "tests": "test_failure",
           "abstained": 2,
+          "human_decisions_flagged": [
+            "social_core/backends/apple.py:124"
+          ],
           "verified_success": false
         }
       ]
@@ -46,25 +55,33 @@
           "repo_id": "drf-jwt",
           "tests": "success",
           "abstained": 1,
-          "verified_success": false
+          "human_decisions_flagged": [
+            "src/rest_framework_jwt/blacklist/migrations/0002_add_token_id.py:14"
+          ],
+          "verified_success": true
         },
         {
           "repo_id": "graphql-jwt",
           "tests": "test_failure",
           "abstained": 0,
+          "human_decisions_flagged": [],
           "verified_success": false
         },
         {
           "repo_id": "pyapns2",
           "tests": "success",
           "abstained": 0,
+          "human_decisions_flagged": [],
           "verified_success": true
         },
         {
           "repo_id": "social-core",
           "tests": "success",
           "abstained": 1,
-          "verified_success": false
+          "human_decisions_flagged": [
+            "social_core/backends/apple.py:124"
+          ],
+          "verified_success": true
         }
       ]
     }

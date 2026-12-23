@@ -185,6 +185,11 @@ def _rule_fields(trim: _Trimmer, name: str, rule: dict) -> dict:
     return {name: None, f"{name}_excerpt": trim.text(name, text, limit=trim.rule_limit)}
 
 
+def _summary(evaluation: Optional[dict]) -> Optional[dict]:
+    """The totals without the count that comes from the hand labels: labels are for scoring, not for the model."""
+    return {k: v for k, v in evaluation["totals"].items() if k != "excused_abstentions"} if evaluation else None
+
+
 def _body(candidate: dict, reference: Optional[dict], regression: Optional[dict], trim: _Trimmer) -> dict:
     proposal = candidate["proposal"]
     evaluation = candidate["evaluation"]
@@ -200,7 +205,7 @@ def _body(candidate: dict, reference: Optional[dict], regression: Optional[dict]
         body["previous_response_excerpt"] = trim.text("previous_response", proposal["response_text"],
                                                       limit=trim.rule_limit)
     if evaluation:
-        body["development_summary"] = evaluation["totals"]
+        body["development_summary"] = _summary(evaluation)
         body["repositories"] = [_repository(trim, f"repositories[{i}]", r)
                                 for i, r in enumerate(evaluation["repositories"])]
         failing = [f for f in evaluation["fixtures"] if not f["passed"]]
@@ -208,7 +213,7 @@ def _body(candidate: dict, reference: Optional[dict], regression: Optional[dict]
                                           for i, f in enumerate(trim.items("failed_safety_fixtures", failing))]
     if reference:
         body["reference"] = {"proposal_index": reference["proposal_index"], "eligible": reference["eligible"],
-                             "development_summary": reference["evaluation"]["totals"]}
+                             "development_summary": _summary(reference["evaluation"])}
         body.update(_rule_fields(trim, "reference_rule", reference["proposal"]["rule"]))
     if regression:
         body["regression"] = regression
@@ -224,7 +229,7 @@ def _minimal(candidate: dict, limits: FeedbackLimits) -> dict:
         body = {
             "schema": FEEDBACK_SCHEMA, "partition": "development", "proposal_index": candidate["proposal_index"],
             "outcome": proposal["outcome"], "previous_response_excerpt": text[:keep],
-            "development_summary": evaluation["totals"] if evaluation else None,
+            "development_summary": _summary(evaluation),
             "truncations": [
                 {"path": "previous_response", "kind": "text_head", "original": len(text), "kept": min(keep, len(text))},
                 {"path": "all other sections", "kind": "dropped", "original": None, "kept": 0}],
