@@ -4,6 +4,8 @@
 
 This does not show that repair is useless, only that this task leaves nothing to repair. It is no success rate either: the packet names the site classes that matter and was written after the failures were seen. Details and limits: [protocol §23](../protocol.md). Data: [sweep.json](../measured_runs/m5_sweep_20261223/sweep.json).
 
+**Next:** a [proposal for one more sweep](second_sweep/README.md) on a harder migration. Not approved.
+
 The operator approved the evidence packet before the run ([approval](sweep_approval.json)). The parts:
 
 | Part | File | Status |
