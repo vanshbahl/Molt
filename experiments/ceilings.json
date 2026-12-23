@@ -46,6 +46,7 @@
     "repair_proposal_sweep_basis": "Restated from ROADMAP.md#development-set-repair-policy and protocol.md §5.",
     "v1_repair_cap_provisional_default": 3,
     "v1_repair_cap_selected_at_m5": 1,
+    "django_repair_sweep": {"replicates": 5, "proposals_per_replicate": 5, "max_calls": 25, "label": "POLICY", "basis": "protocol.md section 24"},
     "v1_repair_cap_selection_evidence": "experiments/measured_runs/m5_sweep_20261223/sweep.json (protocol.md section 23). All budgets scored 6 of 8, so the smallest was selected. Frozen at M7/M8.",
     "v1_repair_cap_status": "The default of 3 is superseded by v1_repair_cap_selected_at_m5. It was PROVISIONAL, NOT EMPIRICALLY SELECTED. 3 total proposals (1 initial + 2 repairs) is a policy prior used only so downstream configuration has a placeholder. The final V1 cap is selected at M5 from the development 1/2/3/5 sweep by the registered rule in protocol.md §5 and frozen at M7/M8 before any held-out evaluation.",
     "v1_repair_cap_selection_rule": "Smallest budget b in {1,2,3,5} whose development verified-success count is within max(1 repository, 10% of development repositories x replicates) of the best count in the sweep, with all required safety fixtures passing; ties -> smaller b.",

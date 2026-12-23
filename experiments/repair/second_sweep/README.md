@@ -1,6 +1,6 @@
-# A second repair sweep on a harder migration: proposal
+# A second repair sweep, on Django 3.2 → 4.2
 
-**Status: proposal of 2026-12-23. Not approved, not registered, nothing run.** The operator asked for a harder migration after the first sweep [left nothing to repair](../README.md). This page says which one, why, and what has to be agreed first. The protocol is unchanged.
+**Status: approved on 2026-12-23 and registered as [protocol §24](../../protocol.md), which has the exact terms.** Nothing has been screened and no model has been asked. The operator wanted a harder migration after the first sweep [left nothing to repair](../README.md). The proposal below is kept as it was approved.
 
 ## Recommendation
 
@@ -39,7 +39,7 @@ The first sweep used 2 replicates. That is too few: the unit is the rule, not th
 
 Shown for four repositories that can all pass. If only three can, the chances are lower.
 
-## Terms to register before anything runs
+## Terms, as proposed
 
 1. **One migration, one sweep.** Trying migrations until repair helps would be optional stopping. If this sweep selects 1 again, or a gate below fails, RQ3 and arm D are dropped and the null is reported.
 2. **Disclosure.** Django was chosen after the PyJWT null because it may leave room for repair. A positive result means "repair can help on such a migration", not that it helps in general.
@@ -50,7 +50,9 @@ Shown for four repositories that can all pass. If only three can, the chances ar
 7. **Safety fixtures frozen first**, including an unrelated `BooleanField` that must stay as it is.
 8. **5 replicates × 5 proposals, at most 25 calls** (§13 now allows 10). The §5 rule is unchanged. The cap it selects applies to Django; PyJWT keeps 1.
 
-## Needed from the operator
+**Clarified at registration (term 6):** §16 gives only 3 development repositories for 8 to 10 admitted families. The gate is therefore "at least 3 pass". With 3 repositories and 5 replicates the last column of the table reads 13%, 40%, 80% and 97%.
 
-- Approval of Django and of terms 1–8, which become a dated amendment.
+## Still needed from the operator
+
+- Approval of the packet text before a model sees it.
 - For the screening: a review of the §16 split rules, and who reads candidate code.

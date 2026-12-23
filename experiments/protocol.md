@@ -1,6 +1,6 @@
 # Molt experiment protocol
 
-**Version 0.16.0 — dated 2026-12-23.** 0.16.0 records the live M5 repair sweep and the cap that §5 selects from it, 1 proposal (§23); it changes no rule or threshold. 0.15.0 registers the evidence packet for the wide task and the M5 repair sweep (§22), approved by the operator before any model saw it; it changes no rule, threshold, model or budget. It also lets an interrupted sweep go on without repeating a call (§13) and shortens logs before rules in repair feedback. 0.14.0 records that the Claude client can now hold the conversation arms A and B need, and one more isolation setting (§§9–10); it changes no rule, threshold, prompt, model or budget. 0.13.0 changes what counts as a success in the M5 repair sweep (§5, rule 5), after seeing which sites the manual rule flags but before any repair prompt was sent. 0.12.0 adds a fourth development repository to the wide task (§22); it changes no rule or threshold. 0.11.0 adds a second, wider PyJWT task and rule schema v3 (§22), chosen after seeing test results; the bounded task, its schema and its results are unchanged. 0.10.0 records the first container runs (§21); it changes no rule or threshold. 0.9.0 records the measured Claude pilot (§12) and closes M0 (§19); it changes no rule. 0.8.0 changes the pinned model and provider to Claude Opus 5.6 (§10) before any of its output was observed. 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
+**Version 0.17.0 — dated 2026-12-23.** 0.17.0 registers one more repair sweep, on Django 3.2 → 4.2, and when to stop (§24). 0.16.0 records the live M5 repair sweep and the cap that §5 selects from it, 1 proposal (§23); it changes no rule or threshold. 0.15.0 registers the evidence packet for the wide task and the M5 repair sweep (§22), approved by the operator before any model saw it; it changes no rule, threshold, model or budget. It also lets an interrupted sweep go on without repeating a call (§13) and shortens logs before rules in repair feedback. 0.14.0 records that the Claude client can now hold the conversation arms A and B need, and one more isolation setting (§§9–10); it changes no rule, threshold, prompt, model or budget. 0.13.0 changes what counts as a success in the M5 repair sweep (§5, rule 5), after seeing which sites the manual rule flags but before any repair prompt was sent. 0.12.0 adds a fourth development repository to the wide task (§22); it changes no rule or threshold. 0.11.0 adds a second, wider PyJWT task and rule schema v3 (§22), chosen after seeing test results; the bounded task, its schema and its results are unchanged. 0.10.0 records the first container runs (§21); it changes no rule or threshold. 0.9.0 records the measured Claude pilot (§12) and closes M0 (§19); it changes no rule. 0.8.0 changes the pinned model and provider to Claude Opus 5.6 (§10) before any of its output was observed. 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
 
 - replaces the non-executable v1 rule schema with `molt.rule.v2`;
 - relabels the V1 repair cap as a **provisional policy default**, not an empirically selected value;
@@ -50,6 +50,8 @@ Discovery queries and search date (2026-09-05), the population boundary, and the
 | Tier 1 anchor | PyJWT 1.7.1 → 2.x | Exception-alias renames (`ExpiredSignature`→`ExpiredSignatureError`, `InvalidAudience`, `InvalidIssuer`) + `verify_expiration=`→`options={"verify_exp": …}`. **Excludes** `algorithms=` value selection (declared abstention). A separate wide task is registered in §22. |
 | Meaningful Tier 2 | SQLAlchemy 1.3/1.4 → 2.0 | `select([a, b])` → `select(a, b)` only. **Not expressible in `molt.rule.v2`** ([RULE_SPEC §6](../DOCS/RULE_SPEC.md)): this is a registered DSL-ceiling data point. It is not grounds to widen the grammar before evidence. |
 | Ambiguity / DSL-ceiling | Pydantic 1.10 → 2.x | Genuinely removed imports only (probed: `from pydantic import BaseSettings`). Deprecation-only surface excluded from admission. |
+
+**Django 3.2 → 4.2** was added at 0.17.0, outside this order, to test repair (§24).
 
 The expansion order is NumPy → pandas 1→2 → urllib3 → HTTPX → pandas 3.0 ([CANDIDATES.md](../DOCS/CANDIDATES.md#comparative-ranking)). Selection used development-facing evidence only.
 
@@ -130,7 +132,7 @@ That projection was computed for the Gemini request. The Claude request has the 
 
 - Model/provider for Arms A/B and for the SQLAlchemy/Pydantic pilots (same $0 constraint applies). Since 0.14.0 the Claude client can hold the A/B conversation ([how, and an offline usage estimate](direct/README.md)), but no model has been called for A or B. Registering the model, the budgets and a call ceiling above 10 (§13) each needs an amendment. Whether the loop fits a Claude Pro plan is still open: the pilot was too small to show it.
 - Replicate counts beyond the PyJWT pilot's 2.
-- Whether to keep a repair arm at all, now that the selected cap is 1 (§23).
+- Whether RQ3 and arm D stay in the study. The Django sweep decides, by the terms of §24.
 - DSL capability questions from 0.1.0:
   - (a) list-to-positional unwrap: **answered for v2: not expressible** (RULE_SPEC §6); any extension needs a schema version bump;
   - (b) string-literal targeting: **not expressible in v2**.
@@ -261,7 +263,7 @@ Full values are in [ceilings.json](ceilings.json).
 | Repair sweep | 1, 2, 3, 5 | POLICY |
 | V1 repair cap | 1 (was 3, provisional) | Selected at M5 by the §5 rule (§23); frozen at M7/M8 |
 | Transport retries | 2 (429/5xx/transport only); 60 s timeout for Gemini | POLICY |
-| Claude calls per run | 10 (the pilot uses 2), 300 s timeout | POLICY |
+| Claude calls per run | 10 (the pilot uses 2), 300 s timeout. The Django repair sweep: 25 (§24) | POLICY |
 | Claude plan usage | stop at the first limit warning; resume after the reset; never buy usage | POLICY |
 | Interrupted repair sweep (0.15.0) | goes on from its kept replies; see below | POLICY |
 | Gemini Free Tier rate figures (superseded) | 15 RPM / 1500 RPD | PROVISIONAL (unverified) |
@@ -520,6 +522,30 @@ One live sweep under 0.15.0, with `claude-opus-5-6` at low effort, 2 replicates 
 
 ---
 
+## 24. Second repair sweep, on Django 3.2 → 4.2 — **TERMS REGISTERED at 0.17.0 (2026-12-23), before anything was built**
+
+The first sweep left nothing to repair (§23). The operator chose to test repair once more on a harder migration and approved Django and the terms below ([proposal and probe](repair/second_sweep/README.md)). At registration no packet, fixture or rule for Django existed, no client repository had been opened, and no model had been asked.
+
+**This choice is not neutral.** Django was picked after a null result because it may leave room for repair. A positive result means that repair can help on such a migration, not that it helps in general.
+
+1. **One migration, one sweep.** If the sweep selects a cap of 1, or a gate below fails, RQ3 and arm D are dropped and the null is reported. No third migration is tried for this question.
+2. **Task.** Python code that worked on Django 3.2 and fails on 4.2 because of a removal listed in the packet. Django is an exception to the expansion order of §3. All other rules of §§15–16 apply.
+3. **Packet, built by a script before any client code is read.** It contains:
+   - every section titled "Features removed in …" from the 4.0, 4.1 and 4.2 release notes, complete, taken from the 4.2.16 source release;
+   - the 3.2.25 and 4.2.16 signatures of the callables those sections name;
+   - the task statement, output instructions and rule schema.
+
+   It contains no worked example and no replacement that the sections do not name. Nobody adds a site class learned from a client, and nothing is left out to make the task harder. The operator approves the text before a model sees it.
+4. **One engine change:** `remove_keyword` also accepts list, tuple and dict literals without side effects. It needs a new schema version. The two other abstentions seen in the probe stay.
+5. **Screening** is blind and limited to 20 repositories and 4 person-hours. The floor is 8 admitted families, because RQ3 needs held-out ones. A repository whose own tests use a removed name is excluded and counted, since the engine does not edit tests. The test command includes Django's system check.
+6. **Gate before any model call.** A reference rule written by hand must make at least 3 development repositories count as successes under §5. With 8 to 10 families §16 gives only 3 development repositories, so then all of them. If it fails, stop. The gate never changes which repositories are used.
+7. **Safety fixtures are frozen before screening.** One is an unrelated `BooleanField` that must not change.
+8. **Size: 5 replicates of up to 5 proposals, at most 25 calls.** The §5 selection rule is unchanged, and so are the model and settings of §10. The selected cap applies to Django. PyJWT keeps 1.
+
+**Limit.** The replicates are the independent unit, so there are 5, not 20. In a [simulation with assumed inputs](repair/second_sweep/power.json), if half of all first rules are incomplete, the sweep selects more than one proposal 85% of the time with four development repositories and 80% with three. If 10% are incomplete, it does so 19% and 13% of the time, so a null is weak evidence.
+
+---
+
 ## Amendment log
 
 - **0.1.0 (2026-09-05):** Initial registration: candidate research, three feasibility probes, pilot selection and bounded scoping, tie-break/expansion ordering, unresolved-items list.
@@ -552,3 +578,4 @@ One live sweep under 0.15.0, with `claude-opus-5-6` at low effort, 2 replicates 
 - **0.14.0 (2026-12-23):** Recorded that the Claude client can run the conversation loop of arms A and B, tested without a model, and that prompt text can no longer make the CLI load files or add instructions (§§9, 10). The client now counts refused, overlong and empty answers as used proposals, as §5 required all along; it had read them as transport failures. It also stops if the CLI reports that usage credits are in use, and then records the cost as unknown. No rule, threshold, prompt, model, budget or call ceiling changed. The model for arms A and B is still not registered.
 - **0.15.0 (2026-12-23):** Registered the wide evidence packet v0.1.0 for the M5 repair sweep (§22). The operator approved it; no model had seen it and no repair prompt had been sent. Only its status line changed; the text sent to the model is the draft's. An interrupted sweep can now go on without repeating a call (§13). In repair feedback, logs are now shortened before rules: a rule slightly longer than the manual one could be cut to an excerpt although there was room for it. The feedback limits and the prompt wording are unchanged. No rule, threshold, model, budget or label changed. The benchmark task and the model for arms A and B are still open.
 - **0.16.0 (2026-12-23):** Recorded the live M5 repair sweep (§23). The §5 rule selects a cap of 1 proposal, replacing the provisional 3 (§13). Repair changed nothing, because both first proposals already reached the best known score. No rule, threshold, prompt, model, label or fixture changed. Whether to keep a repair arm is open.
+- **0.17.0 (2026-12-23):** Registered the terms of one more repair sweep, on Django 3.2 → 4.2 (§24), with 5 replicates and at most 25 calls (§13). Operator decision, made after the null result of §23. Django is outside the expansion order. The §5 rule, the model, the prompts and everything about PyJWT are unchanged.

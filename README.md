@@ -93,7 +93,7 @@ Pilot repair budgets include **1, 2, 3, and 5 total proposals**, counting the in
 - Numeric expansion, split, audit and stop policies, plus the direct-exemplar design. Every number is labelled empirical, policy or provisional.
 - A hardened pilot runner.
 
-The protocol is registered at v0.16.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
+The protocol is registered at v0.17.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
 
 The M5 development sweep [selected a repair cap of 1](experiments/repair/README.md), meaning no repair: both first proposals already did as well as the best rule we know, so there was nothing to repair. This is a development result on one task, not evidence that repair is useless.
 

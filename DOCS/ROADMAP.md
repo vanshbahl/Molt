@@ -488,7 +488,7 @@ An undeclared feasibility-only pilot is not a completed V1 study; a three-migrat
 
 1. **Close M4.** A person fills in the last column of [failure_causes.md](../experiments/verification/failure_causes.md).
 2. **Run Phase 6 screening** from the [candidate list](../experiments/screening/README.md) under protocol §§15–16, after §16 is reviewed and the task is chosen. None of the four development repositories was found by that procedure.
-3. **Test repair on a harder migration**, as the operator chose after the first sweep selected a cap of 1 ([protocol §23](../experiments/protocol.md)). The [proposal](../experiments/repair/second_sweep/README.md) recommends Django 3.2 → 4.2, once, with stop rules. It is not approved yet.
+3. **Test repair on a harder migration**, as the operator chose after the first sweep selected a cap of 1 ([protocol §23](../experiments/protocol.md)). The operator approved Django 3.2 → 4.2, once, with stop rules ([protocol §24](../experiments/protocol.md)).
 4. **Measure arms A and B** on a development repository, after the [three decisions listed here](../experiments/direct/README.md#before-a-live-run).
 
 ## Decision status after this documentation pass
@@ -500,7 +500,7 @@ An undeclared feasibility-only pilot is not a completed V1 study; a three-migrat
 - final count/splits (rules registered in protocol §§15–16; numbers await Phase 6 supply);
 - provider/model for Arms A/B and the SQLAlchemy/Pydantic pilots (same $0 constraint);
 - replicate counts beyond the PyJWT pilot's 2;
-- whether to keep a repair arm (D) and RQ3 with a selected cap of 1 (protocol §23);
+- whether RQ3 and arm D stay (decided by the Django sweep, protocol §24);
 - the M7 development-repository exemplar (policy in protocol §18);
 - DSL extensions for list-to-positional unwrapping and string-literal targeting (both unsupported in `molt.rule.v2`);
 - audit reviewer availability;

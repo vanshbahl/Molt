@@ -35,14 +35,15 @@ def sweep(rng, q, replicates, repos, passable):
 def main():
     rng = random.Random(20260924)
     rows = []
-    for replicates in (2, 3, 5):
-        for passable in (4, 3):
-            for q in (0.1, 0.25, 0.5, 0.75):
-                more = sum(sweep(rng, q, replicates, 4, passable) > 1 for _ in range(SWEEPS)) / SWEEPS
-                rows.append({"replicates": replicates, "max_calls": 5 * replicates, "tolerance": tolerance(4 * replicates),
-                             "repositories_that_can_pass": passable, "p_first_rule_incomplete": q,
-                             "p_selects_more_than_one_proposal": round(more, 2)})
-    out = {"note": "Simulation with assumed inputs (see power.py). Not a measurement.", "repositories": 4, "sweeps_per_row": SWEEPS, "rows": rows,
+    # (repositories, of which can pass, replicates); the last two were added at 0.17.0: section 16 may give only 3.
+    cases = [(4, passable, replicates) for replicates in (2, 3, 5) for passable in (4, 3)] + [(3, 3, 2), (3, 3, 5)]
+    for repos, passable, replicates in cases:
+        for q in (0.1, 0.25, 0.5, 0.75):
+            more = sum(sweep(rng, q, replicates, repos, passable) > 1 for _ in range(SWEEPS)) / SWEEPS
+            rows.append({"repositories": repos, "replicates": replicates, "max_calls": 5 * replicates,
+                         "tolerance": tolerance(repos * replicates), "repositories_that_can_pass": passable,
+                         "p_first_rule_incomplete": q, "p_selects_more_than_one_proposal": round(more, 2)})
+    out = {"note": "Simulation with assumed inputs (see power.py). Not a measurement.", "sweeps_per_row": SWEEPS, "rows": rows,
            "smallest_one_sided_sign_test_p": {str(n): 0.5 ** n for n in (2, 3, 5)}}
     (HERE / "power.json").write_text(json.dumps(out, indent=2) + "\n")
     for r in rows:

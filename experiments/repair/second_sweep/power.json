@@ -1,9 +1,9 @@
 {
   "note": "Simulation with assumed inputs (see power.py). Not a measurement.",
-  "repositories": 4,
   "sweeps_per_row": 5000,
   "rows": [
     {
+      "repositories": 4,
       "replicates": 2,
       "max_calls": 10,
       "tolerance": 1,
@@ -12,6 +12,7 @@
       "p_selects_more_than_one_proposal": 0.15
     },
     {
+      "repositories": 4,
       "replicates": 2,
       "max_calls": 10,
       "tolerance": 1,
@@ -20,6 +21,7 @@
       "p_selects_more_than_one_proposal": 0.36
     },
     {
+      "repositories": 4,
       "replicates": 2,
       "max_calls": 10,
       "tolerance": 1,
@@ -28,6 +30,7 @@
       "p_selects_more_than_one_proposal": 0.64
     },
     {
+      "repositories": 4,
       "replicates": 2,
       "max_calls": 10,
       "tolerance": 1,
@@ -36,6 +39,7 @@
       "p_selects_more_than_one_proposal": 0.86
     },
     {
+      "repositories": 4,
       "replicates": 2,
       "max_calls": 10,
       "tolerance": 1,
@@ -44,6 +48,7 @@
       "p_selects_more_than_one_proposal": 0.11
     },
     {
+      "repositories": 4,
       "replicates": 2,
       "max_calls": 10,
       "tolerance": 1,
@@ -52,6 +57,7 @@
       "p_selects_more_than_one_proposal": 0.27
     },
     {
+      "repositories": 4,
       "replicates": 2,
       "max_calls": 10,
       "tolerance": 1,
@@ -60,6 +66,7 @@
       "p_selects_more_than_one_proposal": 0.52
     },
     {
+      "repositories": 4,
       "replicates": 2,
       "max_calls": 10,
       "tolerance": 1,
@@ -68,6 +75,7 @@
       "p_selects_more_than_one_proposal": 0.75
     },
     {
+      "repositories": 4,
       "replicates": 3,
       "max_calls": 15,
       "tolerance": 2,
@@ -76,6 +84,7 @@
       "p_selects_more_than_one_proposal": 0.11
     },
     {
+      "repositories": 4,
       "replicates": 3,
       "max_calls": 15,
       "tolerance": 2,
@@ -84,6 +93,7 @@
       "p_selects_more_than_one_proposal": 0.3
     },
     {
+      "repositories": 4,
       "replicates": 3,
       "max_calls": 15,
       "tolerance": 2,
@@ -92,6 +102,7 @@
       "p_selects_more_than_one_proposal": 0.61
     },
     {
+      "repositories": 4,
       "replicates": 3,
       "max_calls": 15,
       "tolerance": 2,
@@ -100,6 +111,7 @@
       "p_selects_more_than_one_proposal": 0.88
     },
     {
+      "repositories": 4,
       "replicates": 3,
       "max_calls": 15,
       "tolerance": 2,
@@ -108,6 +120,7 @@
       "p_selects_more_than_one_proposal": 0.06
     },
     {
+      "repositories": 4,
       "replicates": 3,
       "max_calls": 15,
       "tolerance": 2,
@@ -116,6 +129,7 @@
       "p_selects_more_than_one_proposal": 0.18
     },
     {
+      "repositories": 4,
       "replicates": 3,
       "max_calls": 15,
       "tolerance": 2,
@@ -124,6 +138,7 @@
       "p_selects_more_than_one_proposal": 0.46
     },
     {
+      "repositories": 4,
       "replicates": 3,
       "max_calls": 15,
       "tolerance": 2,
@@ -132,6 +147,7 @@
       "p_selects_more_than_one_proposal": 0.75
     },
     {
+      "repositories": 4,
       "replicates": 5,
       "max_calls": 25,
       "tolerance": 2,
@@ -140,6 +156,7 @@
       "p_selects_more_than_one_proposal": 0.19
     },
     {
+      "repositories": 4,
       "replicates": 5,
       "max_calls": 25,
       "tolerance": 2,
@@ -148,6 +165,7 @@
       "p_selects_more_than_one_proposal": 0.49
     },
     {
+      "repositories": 4,
       "replicates": 5,
       "max_calls": 25,
       "tolerance": 2,
@@ -156,6 +174,7 @@
       "p_selects_more_than_one_proposal": 0.85
     },
     {
+      "repositories": 4,
       "replicates": 5,
       "max_calls": 25,
       "tolerance": 2,
@@ -164,6 +183,7 @@
       "p_selects_more_than_one_proposal": 0.99
     },
     {
+      "repositories": 4,
       "replicates": 5,
       "max_calls": 25,
       "tolerance": 2,
@@ -172,6 +192,7 @@
       "p_selects_more_than_one_proposal": 0.1
     },
     {
+      "repositories": 4,
       "replicates": 5,
       "max_calls": 25,
       "tolerance": 2,
@@ -180,6 +201,7 @@
       "p_selects_more_than_one_proposal": 0.34
     },
     {
+      "repositories": 4,
       "replicates": 5,
       "max_calls": 25,
       "tolerance": 2,
@@ -188,12 +210,85 @@
       "p_selects_more_than_one_proposal": 0.76
     },
     {
+      "repositories": 4,
       "replicates": 5,
       "max_calls": 25,
       "tolerance": 2,
       "repositories_that_can_pass": 3,
       "p_first_rule_incomplete": 0.75,
       "p_selects_more_than_one_proposal": 0.96
+    },
+    {
+      "repositories": 3,
+      "replicates": 2,
+      "max_calls": 10,
+      "tolerance": 1,
+      "repositories_that_can_pass": 3,
+      "p_first_rule_incomplete": 0.1,
+      "p_selects_more_than_one_proposal": 0.12
+    },
+    {
+      "repositories": 3,
+      "replicates": 2,
+      "max_calls": 10,
+      "tolerance": 1,
+      "repositories_that_can_pass": 3,
+      "p_first_rule_incomplete": 0.25,
+      "p_selects_more_than_one_proposal": 0.29
+    },
+    {
+      "repositories": 3,
+      "replicates": 2,
+      "max_calls": 10,
+      "tolerance": 1,
+      "repositories_that_can_pass": 3,
+      "p_first_rule_incomplete": 0.5,
+      "p_selects_more_than_one_proposal": 0.57
+    },
+    {
+      "repositories": 3,
+      "replicates": 2,
+      "max_calls": 10,
+      "tolerance": 1,
+      "repositories_that_can_pass": 3,
+      "p_first_rule_incomplete": 0.75,
+      "p_selects_more_than_one_proposal": 0.79
+    },
+    {
+      "repositories": 3,
+      "replicates": 5,
+      "max_calls": 25,
+      "tolerance": 2,
+      "repositories_that_can_pass": 3,
+      "p_first_rule_incomplete": 0.1,
+      "p_selects_more_than_one_proposal": 0.13
+    },
+    {
+      "repositories": 3,
+      "replicates": 5,
+      "max_calls": 25,
+      "tolerance": 2,
+      "repositories_that_can_pass": 3,
+      "p_first_rule_incomplete": 0.25,
+      "p_selects_more_than_one_proposal": 0.4
+    },
+    {
+      "repositories": 3,
+      "replicates": 5,
+      "max_calls": 25,
+      "tolerance": 2,
+      "repositories_that_can_pass": 3,
+      "p_first_rule_incomplete": 0.5,
+      "p_selects_more_than_one_proposal": 0.8
+    },
+    {
+      "repositories": 3,
+      "replicates": 5,
+      "max_calls": 25,
+      "tolerance": 2,
+      "repositories_that_can_pass": 3,
+      "p_first_rule_incomplete": 0.75,
+      "p_selects_more_than_one_proposal": 0.97
     }
   ],
   "smallest_one_sided_sign_test_p": {
