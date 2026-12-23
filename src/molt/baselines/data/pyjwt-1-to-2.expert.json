@@ -1,0 +1,7 @@
+{
+  "schema": "molt.expert_config.v1",
+  "migration_id": "pyjwt-1-to-2",
+  "available": false,
+  "reason": "No official or community PyJWT 1 to 2 codemod was found.",
+  "evidence": "DOCS/CANDIDATES.md section 1, row 'Existing codemods' (search of 2026-09-05); experiments/candidates.json#pyjwt-1-to-2 records existing_codemods: none found."
+}

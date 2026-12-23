@@ -44,4 +44,4 @@ That ablation's feasibility is decided before M8, as the roadmap requires. This 
 
 - **SQLAlchemy `select([a, b])` → `select(a, b)`**: no v2 edit reads positional arguments or unwraps a list. Unsupported until a schema version adds such an edit, with fixtures and a protocol amendment.
 - **String-literal targeting** (for example frequency strings): unsupported.
-- **`change_import`**: in the schema, not yet in the engine; its sites are reported as abstentions.
+- **`change_import`**: implemented since 2026-12-23 for top-level `from old import name` statements; conditional, star and attribute uses abstain ([RULE_SPEC §3.6](RULE_SPEC.md)).

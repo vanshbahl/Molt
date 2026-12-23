@@ -1,0 +1,47 @@
+{
+  "$comment": "Hand labels for the three development repositories, written from a plain-text search plus reading the source. Not blind: the labeller had already seen one engine dry run on these repositories, so experiments/reuse/run_reuse.py also checks a separate plain-text inventory. One entry per logical site: a from-import and its references are one coupled site, reported at the import line.",
+  "schema": "molt.site_labels.v1",
+  "migration_id": "pyjwt-1-to-2",
+  "labelled_at": "2026-12-23",
+  "labeller": "single reviewer (Claude Code); no second reviewer",
+  "repositories": {
+    "drf-jwt": {
+      "in_scope": [
+        {"file": "src/rest_framework_jwt/authentication.py", "line": 73, "site_class": "exception_rename", "expected": "changed"},
+        {"file": "src/rest_framework_jwt/utils.py", "line": 208, "site_class": "exception_rename", "expected": "changed"}
+      ],
+      "human_decision": [
+        {"file": "src/rest_framework_jwt/blacklist/migrations/0002_add_token_id.py", "line": 14, "site_class": "missing_algorithms", "expected": "abstained"},
+        {"file": "src/rest_framework_jwt/blacklist/permissions.py", "line": 21, "site_class": "missing_algorithms", "expected": "abstained"},
+        {"file": "src/rest_framework_jwt/utils.py", "line": 152, "site_class": "missing_algorithms", "expected": "abstained"}
+      ],
+      "out_of_scope_breaks": [
+        {"file": "src/rest_framework_jwt/utils.py", "line": 129, "why": "jwt.encode() returns str in 2.x; .decode() on it fails"},
+        {"file": "src/rest_framework_jwt/utils.py", "line": 177, "why": "third positional argument was verify in 1.x and is algorithms in 2.x; algorithms= is also passed"}
+      ]
+    },
+    "graphql-jwt": {
+      "in_scope": [
+        {"file": "graphql_jwt/utils.py", "line": 88, "site_class": "exception_rename", "expected": "changed"}
+      ],
+      "human_decision": [],
+      "out_of_scope_breaks": [
+        {"file": "graphql_jwt/utils.py", "line": 38, "why": "jwt.encode() returns str in 2.x; .decode('utf-8') on it fails"},
+        {"file": "graphql_jwt/utils.py", "line": 46, "why": "third positional argument was verify in 1.x and is algorithms in 2.x; algorithms= is also passed"}
+      ]
+    },
+    "social-core": {
+      "in_scope": [
+        {"file": "social_core/backends/azuread.py", "line": 3, "site_class": "exception_rename", "expected": "changed"},
+        {"file": "social_core/backends/azuread_b2c.py", "line": 34, "site_class": "exception_rename", "expected": "changed"},
+        {"file": "social_core/backends/azuread_tenant.py", "line": 6, "site_class": "exception_rename", "expected": "changed"},
+        {"file": "social_core/backends/microsoft.py", "line": 3, "site_class": "exception_rename", "expected": "changed"}
+      ],
+      "human_decision": [
+        {"file": "social_core/backends/apple.py", "line": 124, "site_class": "missing_algorithms", "expected": "abstained"},
+        {"file": "social_core/backends/azuread.py", "line": 86, "site_class": "missing_algorithms", "expected": "abstained"}
+      ],
+      "out_of_scope_breaks": []
+    }
+  }
+}

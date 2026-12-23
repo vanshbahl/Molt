@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import keyword
 import re
 from dataclasses import dataclass
 from importlib import resources
@@ -133,6 +134,77 @@ def _edit_keywords(edit: dict) -> list:
     return kws
 
 
+_IDENTIFIER_FIELDS = (
+    "qualified_old_name", "qualified_new_name", "target_call", "old_module", "new_module", "name", "new_name",
+    "old_arg_name", "new_arg_name", "arg_name", "trigger_keyword", "when_keyword_absent",
+)
+
+
+def _reserved_words(raw: dict, fields) -> list:
+    """``(field, word)`` for name components that are Python keywords."""
+    return [(f, part) for f in fields if f in raw for part in raw[f].split(".") if keyword.iskeyword(part)]
+
+
+def _symbol_flow(op: dict) -> tuple:
+    """``(symbol the operation looks for, symbol it leaves behind or None)``."""
+    if op["op"] == "rename_symbol":
+        return op["qualified_old_name"], op["qualified_new_name"]
+    if op["op"] == "change_import":
+        return f"{op['old_module']}.{op['name']}", f"{op['new_module']}.{op.get('new_name', op['name'])}"
+    return op["target_call"], None
+
+
+def _keyword_flow(op: dict) -> tuple:
+    """``(keywords a call operation takes away, keywords it leaves behind)``."""
+    kind = op["op"]
+    if kind == "rename_argument":
+        return {op["old_arg_name"]}, {op["new_arg_name"]}
+    if kind == "remove_argument":
+        return {op["arg_name"]}, set()
+    if kind == "add_argument":
+        return set(), {op["arg_name"]}
+    taken, left = set(), set()
+    if kind == "replace_call":
+        for edit in op["argument_edits"]:
+            (left if edit["kind"] == "add_keyword" else taken).add(edit["keyword"])
+            left.update(edit[k] for k in ("dict_keyword", "new_keyword") if k in edit)
+    return taken, left
+
+
+def _ordering_errors(ops: list) -> list:
+    """Pairs of operations whose combination is not idempotent or never runs.
+
+    Operations run once, in order. If a later one produces what an earlier one
+    looks for, a second application would change the code again; if an earlier
+    one removes what a later one looks for, the later one is dead.
+    """
+    issues = []
+    for j, later in enumerate(ops):
+        for earlier in ops[:j]:
+            path = f"$.operations[{j}]"
+            sought, moved_to = _symbol_flow(earlier)
+            later_sought, later_moved_to = _symbol_flow(later)
+            both_renames = earlier["op"] == later["op"] == "rename_symbol"  # reported as chains/duplicates already
+            if moved_to is not None and later_sought == sought and not both_renames:
+                issues.append(Issue(path, f"targets {sought!r}, which operation {earlier['id']!r} has already replaced"))
+            if later_moved_to is not None and later_moved_to == sought and not both_renames:
+                issues.append(Issue(path, f"produces {sought!r}, which the earlier operation {earlier['id']!r} looks for; "
+                                          "applying the bundle twice would change code again"))
+            if moved_to is not None or later_moved_to is not None or sought != later_sought:
+                continue
+            taken, left = _keyword_flow(earlier)
+            later_taken, later_left = _keyword_flow(later)
+            # An operation abstains where a keyword it writes to is already present. Once a later
+            # one takes that keyword away, a second run would no longer abstain (and add_argument
+            # would add it again). An add_keyword edit is a no-op there, so it does not count.
+            added = {e["keyword"] for e in earlier.get("argument_edits", ()) if e["kind"] == "add_keyword"}
+            clash = (taken & later_left) | ((left - added) & later_taken)
+            if clash:
+                issues.append(Issue(path, f"keyword {sorted(clash)[0]!r} of {sought!r} is undone or produced again after operation "
+                                          f"{earlier['id']!r}; applying the bundle twice would change code again"))
+    return issues
+
+
 def semantic_errors(data: dict) -> list:
     issues = []
     applies = data["applies_to"]
@@ -158,6 +230,14 @@ def semantic_errors(data: dict) -> list:
         kind = op["op"]
 
         names = [op[k] for k in ("qualified_old_name", "qualified_new_name", "target_call") if k in op]
+        for f, word in _reserved_words(op, _IDENTIFIER_FIELDS):
+            issues.append(Issue(f"{p}.{f}", f"{word!r} is a Python keyword, not a usable name"))
+        for j, edit in enumerate(op.get("argument_edits", [])):
+            for f, word in _reserved_words(edit, ("keyword", "dict_keyword", "new_keyword")):
+                issues.append(Issue(f"{p}.argument_edits[{j}].{f}", f"{word!r} is a Python keyword, not a usable name"))
+
+        if kind == "change_import":
+            names.append(op["old_module"])  # new_module may live elsewhere: that is the point
         if import_module:
             for n in names:
                 if n.split(".")[0] != import_module:
@@ -212,6 +292,7 @@ def semantic_errors(data: dict) -> list:
         for op in ops:
             if op["op"] == "rename_symbol" and op["qualified_new_name"] == old:
                 issues.append(Issue("$.operations", f"rename chain through {old!r} is order-dependent"))
+    issues.extend(_ordering_errors(ops))
     return issues
 
 
@@ -299,8 +380,10 @@ def load_rule(source: Union[str, Path, dict]) -> RuleBundle:
         return parse_rule(source)
     try:
         data = json.loads(Path(source).read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as exc:
         raise RuleValidationError([Issue("$", f"invalid JSON: {exc}")]) from exc
+    except OSError as exc:
+        raise RuleValidationError([Issue("$", f"cannot read rule file: {exc.strerror or exc}")]) from exc
     return parse_rule(data)
 
 

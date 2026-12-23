@@ -1,6 +1,6 @@
 {
   "schema": "molt.engine_result.v1",
-  "engine_version": "0.1.0",
+  "engine_version": "0.2.0",
   "status": "PASS",
   "reason": "all candidate sites changed and verification passed",
   "rule": {
@@ -32,8 +32,8 @@
     ],
     "status": "pass",
     "exit_code": 0,
-    "duration_s": 0.16,
-    "stdout_tail": "....                                                                     [100%]\n4 passed in 0.03s\n",
+    "duration_s": 0.13,
+    "stdout_tail": "....                                                                     [100%]\n4 passed in 0.02s\n",
     "stderr_tail": ""
   },
   "sites": [

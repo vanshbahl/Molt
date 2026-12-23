@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "molt"
-version = "0.1.0"
+version = "0.2.0"
 description = "Research prototype: deterministic application of bounded migration rules to Python repositories."
 requires-python = ">=3.10"
 dependencies = [
@@ -25,7 +25,7 @@ molt = "molt.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-molt = ["rule_schema.json"]
+molt = ["rule_schema.json", "baselines/data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

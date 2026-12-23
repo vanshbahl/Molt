@@ -2,7 +2,7 @@
 
 **Molt studies when reusable LLM-authored migration logic is worthwhile for breaking Python dependency upgrades.** It compares verified correctness, cost, and reliability against repository-local LLM patching, and measures the migration coverage lost by constraining the reusable logic.
 
-**Status: M0 open (one external blocker); M1 engine foundation started.** There is a deterministic rule engine for one migration family (PyJWT), an executable rule schema and a minimal CLI. There is still no admitted benchmark, no LLM rule generation, and no experimental result. This repository contains a research design, [milestone roadmap](DOCS/ROADMAP.md), [related-work review](DOCS/RELATED_WORK.md), [plain-English glossary](DOCS/GLOSSARY.md), [M0 candidate scorecards](DOCS/CANDIDATES.md), and a first slice of a [dated experiment protocol](experiments/protocol.md). A small, developer-only [test console](console/) exists for visually inspecting these artifacts and future module output; it is not a product UI.
+**Status (2026-12-23): tooling built, no experimental result.** The rule engine, verification harness, rule generation and repair, baselines, benchmark runner and report generator exist and are tested offline. The live model pilot, container runs, admitted benchmark and held-out evaluation have not happened. The [milestone table](DOCS/ROADMAP.md#milestone-gates) lists what each gate still needs. This repository contains a research design, [milestone roadmap](DOCS/ROADMAP.md), [related-work review](DOCS/RELATED_WORK.md), [plain-English glossary](DOCS/GLOSSARY.md), [M0 candidate scorecards](DOCS/CANDIDATES.md), and a first slice of a [dated experiment protocol](experiments/protocol.md). A small, developer-only [test console](console/) exists for visually inspecting these artifacts and future module output; it is not a product UI.
 
 ## Research question
 
@@ -69,7 +69,7 @@ Use realistic provider caching when available, with identical stable evidence pr
 
 ## Bounded rules as a trade-off
 
-Rules are versioned JSON data (`molt.rule.v2`, validated by JSON Schema plus semantic checks; see [DOCS/RULE_SPEC.md](DOCS/RULE_SPEC.md)) applied by fixed LibCST primitives: `rename_symbol`, `change_import` (schema only, not yet in the engine), `rename_argument`, `add_argument`, `remove_argument`, a structured `replace_call`, and declared `abstain`. Values are typed literals; there is no raw-code field. Generated rules cannot contain arbitrary Python, executable predicates, shell commands, or repository-specific patches. Determinism, idempotence, and schema validity are engineering properties, not semantic guarantees.
+Rules are versioned JSON data (`molt.rule.v2`, validated by JSON Schema plus semantic checks; see [DOCS/RULE_SPEC.md](DOCS/RULE_SPEC.md)) applied by fixed LibCST primitives: `rename_symbol`, `change_import`, `rename_argument`, `add_argument`, `remove_argument`, a structured `replace_call`, and declared `abstain`. Values are typed literals; there is no raw-code field. Generated rules cannot contain arbitrary Python, executable predicates, shell commands, or repository-specific patches. Determinism, idempotence, and schema validity are engineering properties, not semantic guarantees.
 
 Measure required-site expressibility, unsupported-site rate, schema-valid generation, incorrect/out-of-contract edits, rule complexity, abstention, and verified success; reviewer effort is optional. Expanding the DSL toward arbitrary programs weakens the constraint, while keeping it tiny may exclude much of Tier 2. Neither outcome should be hidden by selecting only easy cases.
 
@@ -93,7 +93,7 @@ Pilot repair budgets include **1, 2, 3, and 5 total proposals**, counting the in
 - Numeric expansion, split, audit and stop policies, plus the direct-exemplar design. Every number is labelled empirical, policy or provisional.
 - A hardened pilot runner.
 
-The protocol is registered at v0.5.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
+The protocol is registered at v0.7.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
 
 The V1 repair cap of 3 is a **provisional** default. The M5 development sweep selects the real value by a registered rule.
 
@@ -105,13 +105,15 @@ The V1 repair cap of 3 is a **provisional** default. The M5 development sweep se
 
 The cost figures in [experiments/pilot_estimate.json](experiments/pilot_estimate.json) are projections until that run exists.
 
-**M1 foundation (started, not complete):** a deterministic LibCST engine in [src/molt/](src/molt/) with a minimal CLI. The engine flow, statuses and result format are in [DOCS/ENGINE.md](DOCS/ENGINE.md).
+**What exists beyond M0**
 
-- The hand-written PyJWT rule ([migrations/pyjwt-1-to-2/rule.json](migrations/pyjwt-1-to-2/rule.json)) reproduces the frozen exemplar byte-for-byte.
-- The same rule migrates a synthetic fixture repository from failing to passing under PyJWT 2.10.1.
-- It abstains, with reasons, on ambiguous or unsafe sites.
-
-There is no real admitted client repository, no multi-repository reuse (M2), no container harness (M4), and no LLM generation or repair yet.
+| Part | Where | Evidence so far |
+| --- | --- | --- |
+| Rule engine (M1) | [ENGINE.md](DOCS/ENGINE.md) | Full fixture matrix; a synthetic repository goes from failing to passing on PyJWT 2.10.1 |
+| Reuse on real code (M2) | [experiments/reuse/](experiments/reuse/) | One unchanged rule changed 7 of 7 labelled sites in 3 pinned repositories and left 5 security decisions to a human. **No test suite was run**, and two of the three have other PyJWT 2 breaks the rule does not cover |
+| Container verification (M4) | [VERIFICATION.md](DOCS/VERIFICATION.md) | Scripted Docker CLI only; never run live |
+| Rule generation and repair (M3, M5) | [INFERENCE.md](DOCS/INFERENCE.md) | One real recorded response replayed; repair tested with fakes only |
+| Dataset, arms A–F, runner, report (M6–M9) | [BENCHMARK.md](DOCS/BENCHMARK.md) | Synthetic records only |
 
 ## Quickstart (local, zero cost)
 
@@ -120,6 +122,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m pytest -q                                     # no network, no credentials
 .venv/bin/molt apply migrations/pyjwt-1-to-2/rule.json tests/fixtures/pyjwt_repo \
     --verify ".venv/bin/python -m pytest -q -p no:cacheprovider tests" --diff   # dry run
+.venv/bin/python -m molt.verification doctor                       # is Docker usable?
 python3 console/serve.py                                          # dev console on http://127.0.0.1:8420/
 ```
 

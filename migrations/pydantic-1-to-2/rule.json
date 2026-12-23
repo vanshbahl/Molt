@@ -1,0 +1,27 @@
+{
+  "schema_version": "molt.rule.v2",
+  "bundle_id": "pydantic-1-to-2-basesettings",
+  "bundle_version": "0.1.0",
+  "applies_to": {
+    "library": "pydantic",
+    "import_module": "pydantic",
+    "old_version_range": ">=1.10,<2.0",
+    "new_version_range": ">=2.0,<3.0"
+  },
+  "operations": [
+    {
+      "op": "change_import",
+      "id": "basesettings-moved",
+      "old_module": "pydantic",
+      "new_module": "pydantic_settings",
+      "name": "BaseSettings",
+      "description": "Importing BaseSettings from pydantic raises PydanticImportError on 2.x; the class lives in the separate pydantic-settings distribution, which the target environment must install."
+    }
+  ],
+  "provenance": {
+    "authored_by": "manual rule for the bounded BaseSettings import task, hand-written",
+    "generated_by": "not LLM-generated",
+    "timestamp": "2026-12-23",
+    "source": "experiments/probes/pydantic_imports.py (pydantic 1.10.14 vs 2.9.2); https://docs.pydantic.dev/latest/migration/"
+  }
+}

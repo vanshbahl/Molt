@@ -3,6 +3,7 @@
 Each test states the exact expected output (or the absence of any edit).
 """
 
+import ast
 import json
 import textwrap
 from pathlib import Path
@@ -338,10 +339,78 @@ def test_typed_values_render_as_literals(value, rendered):
     assert out == f"import jwt\njwt.encode(p, {rendered})\n"
 
 
-def test_change_import_is_flagged_not_silently_ignored():
+def import_rule(**extra):
     data = json.loads(RULE_PATH.read_text())
     data["applies_to"].pop("import_module")
-    data["operations"] = [{"op": "change_import", "id": "ci", "old_module": "pydantic", "new_module": "pydantic_settings", "name": "BaseSettings"}]
-    src = "from pydantic import BaseSettings\n"
-    out, sites = transform_source(src, parse_rule(data))
-    assert out == src and "not implemented" in abstained(sites)[0].reason
+    data["operations"] = [{"op": "change_import", "id": "ci", "old_module": "pydantic", "new_module": "pydantic_settings",
+                           "name": "BaseSettings", **extra}]
+    return parse_rule(data)
+
+
+def test_change_import_rewrites_from_imports():
+    out, sites = transform_source("from pydantic import BaseSettings\n", import_rule())
+    assert out == "from pydantic_settings import BaseSettings\n"
+    assert [s.op for s in changed(sites)] == ["change_import"] and abstained(sites) == []
+
+
+def test_change_import_records_attribute_use_instead_of_missing_it():
+    src = "import pydantic\n\n\nclass S(pydantic.BaseSettings):\n    pass\n"
+    out, sites = transform_source(src, import_rule())
+    assert out == src and "attribute use of pydantic.BaseSettings" in abstained(sites)[0].reason
+
+
+def test_change_import_attribute_use_does_not_block_the_from_import():
+    src = "import pydantic\nfrom pydantic import BaseSettings\npydantic.BaseSettings\n"
+    out, sites = transform_source(src, import_rule())
+    assert out == src.replace("from pydantic", "from pydantic_settings")
+    assert (len(changed(sites)), len(abstained(sites))) == (1, 1)
+
+
+def test_change_import_with_new_name_renames_references_but_not_lookalikes():
+    out, _ = transform_source(
+        "from pydantic import BaseSettings\n\n\nclass S(BaseSettings):\n    x = other.BaseSettings\n    y = f(BaseSettings=1)\n",
+        import_rule(new_name="Settings"))
+    assert out == ("from pydantic_settings import Settings\n\n\nclass S(Settings):\n    x = other.BaseSettings\n"
+                   "    y = f(BaseSettings=1)\n")
+
+
+def test_string_values_round_trip_through_python_not_json():
+    """JSON escapes non-BMP characters as surrogate pairs, which Python reads as two characters."""
+    text = "\U0001f600 \u20ac \xe9 \\ \" \n\x7f"
+    rule = custom_rule({"op": "add_argument", "id": "add", "target_call": "jwt.encode", "arg_name": "x",
+                        "value": {"type": "str", "value": text}})
+    out, _ = transform_source("import jwt\njwt.encode()\n", rule)
+    literal = out[out.index("x=") + 2 : out.rindex(")")]
+    assert literal.isascii() and ast.literal_eval(literal) == text
+
+
+@pytest.mark.parametrize("keyword_value, moves", [("False", True), ("'x'", True), ("None", True), ("flag", False), ("not flag", False)])
+def test_only_constants_move_across_code_that_may_rebind_names(keyword_value, moves):
+    src = f'import jwt\njwt.decode(t, k, verify_expiration={keyword_value}, algorithms=algs(), options={{}})\n'
+    out, sites = run(src)
+    assert (out != src) is moves
+    if not moves:
+        assert "evaluation order" in abstained(sites)[0].reason
+
+
+# ---------------------------------------------------------------------------
+# Literals inside f-strings (Python 3.8 to 3.11 allow no backslash and no reuse of the delimiter)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("value, call, expected", [
+    ("a", """f"{jwt.encode()}\"""", """f"{jwt.encode(x='a')}\""""),
+    ("it's", """f\'\'\'{jwt.encode()}\'\'\'""", """f\'\'\'{jwt.encode(x="it's")}\'\'\'"""),
+    ('say "a"', """f\'\'\'{jwt.encode()}\'\'\'""", """f\'\'\'{jwt.encode(x='say "a"')}\'\'\'"""),
+    ("it's", """f"{jwt.encode()}\"""", None),  # needs a backslash or the f-string's own quote
+    ("caf\u00e9", """f"{jwt.encode()}\"""", None),  # rendered as an escape
+    ("it's", "jwt.encode()", """jwt.encode(x="it's")"""),
+])
+def test_string_values_added_inside_f_strings(value, call, expected):
+    rule = custom_rule({"op": "add_argument", "id": "a", "target_call": "jwt.encode", "arg_name": "x",
+                        "value": {"type": "str", "value": value}})
+    out, sites = run(f"import jwt\n{call}\n", rule)
+    if expected is None:
+        assert out == f"import jwt\n{call}\n" and "inside an f-string" in abstained(sites)[0].reason
+    else:
+        assert out == f"import jwt\n{expected}\n" and len(changed(sites)) == 1

@@ -108,6 +108,35 @@ INVALID = {
     "overlapping_version_ranges": lambda d: d["applies_to"].update(new_version_range=">=1.7,<3.0"),
     "outside_import_module": lambda d: d["operations"][0].update(
         qualified_old_name="os.ExpiredSignature", qualified_new_name="os.ExpiredSignatureError"),
+    "change_import_outside_import_module": lambda d: d["operations"].append(
+        {"op": "change_import", "id": "x", "old_module": "os", "new_module": "jwt", "name": "A"}),
+    "change_import_no_op": lambda d: d["operations"].append(
+        {"op": "change_import", "id": "x", "old_module": "jwt", "new_module": "jwt", "name": "A", "new_name": "A"}),
+    "change_import_duplicate": lambda d: d["operations"].extend(
+        {"op": "change_import", "id": f"x{m}", "old_module": "jwt", "new_module": m, "name": "A"} for m in ("b", "c")),
+    "change_import_undone_by_later_operation": lambda d: d["operations"].extend([
+        {"op": "change_import", "id": "x", "old_module": "jwt.b", "new_module": "jwt.c", "name": "A"},
+        {"op": "change_import", "id": "y", "old_module": "jwt.a", "new_module": "jwt.b", "name": "A"}]),
+    "change_import_of_renamed_symbol": lambda d: d["operations"].append(
+        {"op": "change_import", "id": "x", "old_module": "jwt", "new_module": "other", "name": "ExpiredSignature"}),
+    "call_operation_on_renamed_function": lambda d: d["operations"].insert(
+        0, {"op": "rename_symbol", "id": "x", "qualified_old_name": "jwt.decode", "qualified_new_name": "jwt.decode2"}),
+    "rename_feeds_an_earlier_call_operation": lambda d: d["operations"].append(
+        {"op": "rename_symbol", "id": "x", "qualified_old_name": "jwt.decode1", "qualified_new_name": "jwt.decode"}),
+    "keyword_reintroduced_by_later_operation": lambda d: d["operations"].append(
+        {"op": "rename_argument", "id": "x", "target_call": "jwt.decode", "old_arg_name": "v", "new_arg_name": "verify_expiration"}),
+    "renamed_argument_then_removed": lambda d: d["operations"].extend([
+        {"op": "rename_argument", "id": "x", "target_call": "jwt.encode", "old_arg_name": "a", "new_arg_name": "b"},
+        {"op": "remove_argument", "id": "y", "target_call": "jwt.encode", "arg_name": "b"}]),
+    "merged_dict_then_removed": lambda d: d["operations"].append(
+        {"op": "remove_argument", "id": "x", "target_call": "jwt.decode", "arg_name": "options"}),
+    "argument_added_then_removed": lambda d: d["operations"].extend([
+        {"op": "add_argument", "id": "x", "target_call": "jwt.encode", "arg_name": "a", "value": {"type": "none"}},
+        {"op": "remove_argument", "id": "y", "target_call": "jwt.encode", "arg_name": "a"}]),
+    "python_keyword_as_symbol": lambda d: d["operations"][0].update(qualified_new_name="jwt.class"),
+    "python_keyword_as_module": lambda d: d["operations"].append(
+        {"op": "change_import", "id": "x", "old_module": "jwt", "new_module": "a.async", "name": "A"}),
+    "python_keyword_as_argument": lambda d: d["operations"][3]["argument_edits"][0].update(dict_keyword="lambda"),
 }
 
 
@@ -144,6 +173,34 @@ def test_invalid_json_file_rejected(tmp_path):
     bad.write_text("{not json", encoding="utf-8")
     with pytest.raises(RuleValidationError):
         load_rule(bad)
+
+
+def test_unreadable_rule_files_are_rejected_not_raised(tmp_path):
+    binary = tmp_path / "rule.json"
+    binary.write_bytes(b"\xff\xfe{}")
+    for path in (binary, tmp_path / "missing.json", tmp_path):
+        with pytest.raises(RuleValidationError):
+            load_rule(path)
+
+
+def test_operations_that_feed_later_ones_are_allowed():
+    """Order-dependence is rejected only where it breaks idempotence or leaves an operation dead."""
+    data = mutate(lambda d: d["operations"].extend([
+        {"op": "rename_symbol", "id": "x", "qualified_old_name": "jwt.a", "qualified_new_name": "jwt.b"},
+        {"op": "change_import", "id": "y", "old_module": "jwt", "new_module": "elsewhere", "name": "b"},
+        {"op": "replace_call", "id": "z", "target_call": "jwt.decode", "trigger_keyword": "verify", "argument_edits": [
+            {"kind": "move_keyword_into_dict", "keyword": "verify", "dict_keyword": "options", "dict_key": "verify_signature"}]},
+        {"op": "replace_call", "id": "added", "target_call": "jwt.encode", "trigger_keyword": "t", "argument_edits": [
+            {"kind": "remove_keyword", "keyword": "t"}, {"kind": "add_keyword", "keyword": "a", "value": {"type": "none"}}]},
+        {"op": "remove_argument", "id": "removed", "target_call": "jwt.encode", "arg_name": "a"},
+    ]))
+    assert validate_rule(data) == []
+
+
+def test_pydantic_rule_is_the_single_bounded_operation():
+    rule = load_rule(REPO_ROOT / "migrations" / "pydantic-1-to-2" / "rule.json")
+    assert [(o.op, o.qualified_old_name, o.qualified_new_name) for o in rule.operations] == [
+        ("change_import", "pydantic.BaseSettings", "pydantic_settings.BaseSettings")]
 
 
 def test_every_rule_json_in_repo_validates():

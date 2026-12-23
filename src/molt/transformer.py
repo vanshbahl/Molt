@@ -1,25 +1,27 @@
 """Deterministic LibCST rewrites for matched sites.
 
-Two responsibilities:
+Three responsibilities:
 
 * ``plan_call_edits``: the pure function that applies a replace_call's
   argument edits to one ``cst.Call``. The matcher calls it on the original
   node to decide change-vs-abstain; the transformer calls it again on the
   (possibly child-updated) node to build the output. Either every edit
   applies or an :class:`Unsafe` reason is returned: edits are atomic.
+* ``plan_import_move``: the pure function that moves names of one
+  ``from old import ...`` statement to a new module, splitting it if needed.
 * ``SiteRewriter``: a CSTTransformer that replaces exactly the nodes the
   matcher approved, leaving every other byte of the module untouched.
 """
 
 from __future__ import annotations
 
-import json
-from typing import Callable, Union
+from dataclasses import dataclass
+from typing import Callable, Optional, Union
 
 import libcst as cst
 from libcst import MaybeSentinel
 
-from .models import ArgumentEdit, RenameSymbol, ReplaceCall, TypedValue
+from .models import ArgumentEdit, ChangeImport, RenameSymbol, ReplaceCall, TypedValue
 
 
 class Unsafe(str):
@@ -46,6 +48,34 @@ def is_side_effect_free(node: cst.BaseExpression) -> bool:
     return False
 
 
+def _is_constant(node: cst.BaseExpression) -> bool:
+    """A side-effect-free value that also cannot change between two reads."""
+    if isinstance(node, cst.Name):
+        return node.value in ("True", "False", "None")
+    if isinstance(node, cst.ConcatenatedString):
+        return _is_constant(node.left) and _is_constant(node.right)
+    if isinstance(node, cst.UnaryOperation):
+        return is_side_effect_free(node) and _is_constant(node.expression)
+    return is_side_effect_free(node)
+
+
+def _is_inert(node: cst.BaseExpression) -> bool:
+    """Evaluating ``node`` runs no code that could rebind a name.
+
+    Side-effect-free expressions and list/tuple/dict displays of them.
+    Attribute access, subscripts, operators, calls, ``:=`` and unpacking can
+    all run arbitrary code or rebind names, so they are not inert.
+    """
+    if is_side_effect_free(node):
+        return True
+    if isinstance(node, (cst.List, cst.Tuple)):
+        return all(isinstance(el, cst.Element) and _is_inert(el.value) for el in node.elements)
+    if isinstance(node, cst.Dict):
+        # Keys are hashed; only literal keys have a hash known not to run user code.
+        return all(isinstance(el, cst.DictElement) and _is_constant(el.key) and _is_inert(el.value) for el in node.elements)
+    return False
+
+
 def string_literal_value(node: cst.BaseExpression):
     """Evaluated value of a plain string literal, else None."""
     if isinstance(node, cst.SimpleString) and "f" not in node.prefix.lower() and "b" not in node.prefix.lower():
@@ -53,7 +83,49 @@ def string_literal_value(node: cst.BaseExpression):
     return None
 
 
-def render_value(value: TypedValue) -> cst.BaseExpression:
+_ESCAPES = {"\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+
+
+def python_string_literal(text: str, quote: str = '"') -> str:
+    """An ASCII-only Python literal for ``text``, delimited by ``quote``.
+
+    Not ``json.dumps``: JSON writes non-BMP characters as surrogate pairs,
+    which Python reads back as two lone surrogates. ASCII-only output is also
+    representable whatever encoding the target file declares.
+    """
+    out = []
+    for ch in text:
+        code = ord(ch)
+        if ch in _ESCAPES:
+            out.append(_ESCAPES[ch])
+        elif ch == quote:
+            out.append("\\" + ch)
+        elif 0x20 <= code < 0x7F:
+            out.append(ch)
+        elif code <= 0xFF:
+            out.append(f"\\x{code:02x}")
+        elif code <= 0xFFFF:
+            out.append(f"\\u{code:04x}")
+        else:
+            out.append(f"\\U{code:08x}")
+    return quote + "".join(out) + quote
+
+
+def _string_node(text: str, fstring_quotes: tuple, preferred: str = '"') -> Union[cst.SimpleString, Unsafe]:
+    """A literal for ``text`` that is valid at a place inside the f-strings
+    delimited by ``fstring_quotes`` (none, normally).
+
+    Before Python 3.12 an expression inside an f-string may contain neither
+    the f-string's own delimiter nor a backslash.
+    """
+    for quote in (preferred, "'" if preferred == '"' else '"'):
+        literal = python_string_literal(text, quote)
+        if not fstring_quotes or ("\\" not in literal and not any(q in literal for q in fstring_quotes)):
+            return cst.SimpleString(literal)
+    return Unsafe(f"the call is inside an f-string whose quotes leave no way to write {text!r} that is valid before Python 3.12")
+
+
+def render_value(value: TypedValue, fstring_quotes: tuple = ()) -> Union[cst.BaseExpression, Unsafe]:
     if value.type == "bool":
         return cst.Name("True" if value.value else "False")
     if value.type == "none":
@@ -62,7 +134,7 @@ def render_value(value: TypedValue) -> cst.BaseExpression:
         literal = cst.Integer(str(abs(value.value)))
         return cst.UnaryOperation(cst.Minus(), literal) if value.value < 0 else literal
     if value.type == "str":
-        return cst.SimpleString(json.dumps(value.value))
+        return _string_node(value.value, fstring_quotes)
     raise AssertionError(f"unknown typed value {value.type!r}")
 
 
@@ -73,69 +145,145 @@ def _quote_for(elements) -> str:
     return '"'
 
 
-def _string_key(key: str, quote: str) -> cst.SimpleString:
-    return cst.SimpleString(f"{quote}{key}{quote}")  # key is an identifier per schema
-
-
 # --------------------------------------------------------------------------
-# Argument list surgery (formatting-preserving)
+# Comma-separated list surgery (formatting-preserving)
 # --------------------------------------------------------------------------
 
-
-def _keyword_index(args, keyword: str):
-    for i, arg in enumerate(args):
-        if arg.keyword is not None and arg.keyword.value == keyword:
-            return i
-    return None
+_NO_SPACE = cst.SimpleWhitespace("")
+_ONE_SPACE = cst.SimpleWhitespace(" ")
 
 
-def remove_arg(args: list, idx: int) -> list:
-    removed = args[idx]
-    out = args[:idx] + args[idx + 1 :]
-    if idx != len(args) - 1 or not out:
+def _comment_of(ws) -> Optional[cst.Comment]:
+    """The comment that ends the line on which this whitespace starts."""
+    return ws.first_line.comment if isinstance(ws, cst.ParenthesizedWhitespace) else None
+
+
+def _own_line_comments(ws) -> list:
+    """Comments on lines of their own inside this whitespace."""
+    if not isinstance(ws, cst.ParenthesizedWhitespace):
+        return []
+    return [line for line in ws.empty_lines if line.comment is not None]
+
+
+def _without_comment(ws):
+    if _comment_of(ws) is None:
+        return ws
+    return ws.with_changes(first_line=ws.first_line.with_changes(whitespace=_NO_SPACE, comment=None))
+
+
+@dataclass
+class _CommaList:
+    """Items plus the whitespace *between* them.
+
+    ``gaps[i]`` precedes ``items[i]`` and ``gaps[-1]`` precedes the closing
+    bracket. LibCST stores the same whitespace in five different places
+    depending on the container and on trailing commas; editing gaps directly
+    keeps comments attached to the line they were written on.
+    """
+
+    items: list
+    gaps: list
+    trailing_comma: bool
+
+    @classmethod
+    def read(cls, items, opening, closing) -> "_CommaList":
+        gaps = [opening] + [item.comma.whitespace_after for item in items[:-1]]
+        if items:
+            gaps.append(closing)
+        return cls(list(items), gaps, bool(items) and isinstance(items[-1].comma, cst.Comma))
+
+    def index(self, keyword: str) -> Optional[int]:
+        """Index of the call argument passed as ``keyword=``."""
+        for i, arg in enumerate(self.items):
+            if arg.keyword is not None and arg.keyword.value == keyword:
+                return i
+        return None
+
+    def replace(self, idx: int, item) -> "_CommaList":
+        return _CommaList(self.items[:idx] + [item] + self.items[idx + 1 :], self.gaps, self.trailing_comma)
+
+    def append(self, item) -> "_CommaList":
+        if not self.items:
+            return _CommaList([item], [self.gaps[0], _NO_SPACE], False)
+        before_last, closing = self.gaps[-2], self.gaps[-1]
+        multiline = isinstance(before_last, cst.ParenthesizedWhitespace)
+        if multiline and isinstance(closing, cst.ParenthesizedWhitespace):
+            # One item per line: the last item keeps its own comment.
+            gap = closing.with_changes(indent=before_last.indent, last_line=before_last.last_line)
+            closing = _without_comment(closing).with_changes(empty_lines=[])
+        elif multiline:
+            gap = _without_comment(before_last).with_changes(empty_lines=[])
+        else:
+            gap = _ONE_SPACE
+        return _CommaList(self.items + [item], self.gaps[:-1] + [gap, closing], self.trailing_comma)
+
+    def remove(self, idx: int) -> "_CommaList":
+        """Drop one item. A comment ending the item's own line goes with it;
+        own-line comments and comments of neighbouring items stay."""
+        before, after = self.gaps[idx], self.gaps[idx + 1]
+        items = self.items[:idx] + self.items[idx + 1 :]
+        before_multi = isinstance(before, cst.ParenthesizedWhitespace)
+        after_multi = isinstance(after, cst.ParenthesizedWhitespace)
+        if before_multi and after_multi:  # the item had its line(s) to itself
+            merged = before.with_changes(
+                empty_lines=[*before.empty_lines, *after.empty_lines], indent=after.indent, last_line=after.last_line
+            )
+        elif before_multi:  # it started a line that goes on
+            closes_line = idx == len(self.items) - 1 and _comment_of(before) is None and not _own_line_comments(before)
+            merged = after if closes_line and items else before
+        elif after_multi:  # it ended a line that began earlier
+            commented = _comment_of(after) is not None or _own_line_comments(after)
+            merged = after if idx > 0 or commented else before
+        else:
+            merged = after if idx == len(self.items) - 1 else before
+        return _CommaList(items, self.gaps[:idx] + [merged] + self.gaps[idx + 2 :], self.trailing_comma and bool(items))
+
+    def written_items(self) -> list:
+        """Items with commas that carry the gaps; the closing gap is left to
+        the caller unless a trailing comma has to hold it."""
+        out = []
+        for i, item in enumerate(self.items):
+            last = i == len(self.items) - 1
+            if last and not self.trailing_comma:
+                out.append(item.with_changes(comma=MaybeSentinel.DEFAULT))
+                continue
+            comma = item.comma if isinstance(item.comma, cst.Comma) else cst.Comma()
+            out.append(item.with_changes(comma=comma.with_changes(whitespace_after=self.gaps[i + 1])))
         return out
-    prev = out[-1]
-    if isinstance(removed.comma, cst.Comma):
-        # Removed arg had a trailing comma (multi-line call): the previous arg
-        # keeps its comma/comment but inherits the closing-paren whitespace.
-        trailing = removed.comma.whitespace_after
-        ws = prev.comma.whitespace_after
-        if isinstance(ws, cst.ParenthesizedWhitespace) and isinstance(trailing, cst.ParenthesizedWhitespace):
-            ws = ws.with_changes(indent=trailing.indent, last_line=trailing.last_line)
-        else:
-            ws = trailing
-        out[-1] = prev.with_changes(comma=prev.comma.with_changes(whitespace_after=ws))
-    else:
-        ws = prev.comma.whitespace_after if isinstance(prev.comma, cst.Comma) else None
-        if isinstance(ws, cst.ParenthesizedWhitespace) and ws.first_line.comment is not None:
-            # Keep the comma so its comment survives; trailing commas are legal.
-            out[-1] = prev.with_changes(whitespace_after_arg=removed.whitespace_after_arg)
-        else:
-            out[-1] = prev.with_changes(comma=MaybeSentinel.DEFAULT, whitespace_after_arg=removed.whitespace_after_arg)
-    return out
 
 
-def append_arg(args: list, new: cst.Arg) -> list:
+def _read_args(call: cst.Call) -> _CommaList:
+    args = list(call.args)
     if not args:
-        return [new]
+        return _CommaList([], [call.whitespace_before_args], False)
     last = args[-1]
     if isinstance(last.comma, cst.Comma):
-        sep = args[-2].comma if len(args) >= 2 else cst.Comma(whitespace_after=cst.SimpleWhitespace(" "))
-        return args[:-1] + [last.with_changes(comma=sep), new.with_changes(comma=last.comma)]
-    return args[:-1] + [last.with_changes(comma=cst.Comma(whitespace_after=cst.SimpleWhitespace(" "))), new]
+        return _CommaList.read(args, call.whitespace_before_args, last.comma.whitespace_after)
+    closing = last.whitespace_after_arg
+    args[-1] = last.with_changes(whitespace_after_arg=_NO_SPACE)
+    return _CommaList.read(args, call.whitespace_before_args, closing)
+
+
+def _write_args(call: cst.Call, args: _CommaList) -> cst.Call:
+    items = args.written_items()
+    if items and not args.trailing_comma:
+        items[-1] = items[-1].with_changes(whitespace_after_arg=args.gaps[-1])
+    return call.with_changes(args=items, whitespace_before_args=args.gaps[0])
 
 
 def append_dict_element(d: cst.Dict, element: cst.DictElement) -> cst.Dict:
-    elements = list(d.elements)
-    if not elements:
-        return d.with_changes(elements=[element])
-    last = elements[-1]
-    if isinstance(last.comma, cst.Comma):
-        sep = elements[-2].comma if len(elements) >= 2 else cst.Comma(whitespace_after=d.lbrace.whitespace_after)
-        elements = elements[:-1] + [last.with_changes(comma=sep), element.with_changes(comma=last.comma)]
-    else:
-        elements = elements[:-1] + [last.with_changes(comma=cst.Comma(whitespace_after=cst.SimpleWhitespace(" "))), element]
-    return d.with_changes(elements=elements)
+    """Append to a dict display. LibCST keeps the closing gap in ``rbrace``
+    even after a trailing comma, unlike calls and imports."""
+    elements = _CommaList.read(list(d.elements), d.lbrace.whitespace_after, d.rbrace.whitespace_before)
+    updated = elements.append(element)
+    items = updated.written_items()
+    if updated.trailing_comma:
+        items[-1] = items[-1].with_changes(comma=items[-1].comma.with_changes(whitespace_after=_NO_SPACE))
+    return d.with_changes(
+        lbrace=d.lbrace.with_changes(whitespace_after=updated.gaps[0]),
+        elements=items,
+        rbrace=d.rbrace.with_changes(whitespace_before=updated.gaps[-1]),
+    )
 
 
 # --------------------------------------------------------------------------
@@ -143,39 +291,82 @@ def append_dict_element(d: cst.Dict, element: cst.DictElement) -> cst.Dict:
 # --------------------------------------------------------------------------
 
 
-def _apply_edit(args: list, edit: ArgumentEdit) -> Union[list, Unsafe]:
-    idx = _keyword_index(args, edit.keyword)
+def _keyword_arg(keyword: str, value: cst.BaseExpression) -> cst.Arg:
+    return cst.Arg(value=value, keyword=cst.Name(keyword), equal=cst.AssignEqual(_NO_SPACE, _NO_SPACE))
+
+
+def _parenthesise_sole_generator(args: _CommaList) -> _CommaList:
+    """``f(x for x in y)`` may omit the generator's parentheses only while it
+    is the sole argument; adding another argument makes them mandatory."""
+    if len(args.items) == 1 and isinstance(args.items[0].value, cst.GeneratorExp) and not args.items[0].value.lpar:
+        only = args.items[0]
+        value = only.value.with_changes(lpar=[cst.LeftParen()], rpar=[cst.RightParen()])
+        return args.replace(0, only.with_changes(value=value))
+    return args
+
+
+def _reordering_hazard(args: _CommaList, src: int, dst: int) -> Optional[Unsafe]:
+    """Moving ``args[src]`` to the end of the dict display at ``args[dst]``
+    must not change what the moved expression evaluates to.
+
+    Constants can move anywhere. A bare name can move only across expressions
+    that cannot rebind it: everything evaluated between the two positions has
+    to be inert. Moving right crosses the arguments in between and the dict's
+    own elements; moving left crosses only the arguments in between.
+    """
+    keyword = args.items[src].keyword.value
+    if not is_side_effect_free(args.items[src].value):
+        return Unsafe(f"{keyword}= value is not side-effect free; moving it would change evaluation order")
+    if _is_constant(args.items[src].value):
+        return None
+    crossed = args.items[src + 1 : dst + 1] if src < dst else args.items[dst + 1 : src]
+    if any(arg.star or not _is_inert(arg.value) for arg in crossed):
+        return Unsafe(f"{keyword}= is a variable, and moving it would change evaluation order: "
+                      "an argument in between may run code that rebinds it")
+    return None
+
+
+def _apply_edit(args: _CommaList, edit: ArgumentEdit, fstring_quotes: tuple) -> Union[_CommaList, Unsafe]:
+    idx = args.index(edit.keyword)
 
     if edit.kind == "add_keyword":
         if idx is not None:
             return args  # already present: no-op
-        return append_arg(args, cst.Arg(value=render_value(edit.value), keyword=cst.Name(edit.keyword),
-                                        equal=cst.AssignEqual(cst.SimpleWhitespace(""), cst.SimpleWhitespace(""))))
+        if any(arg.star == "*" for arg in args.items):
+            return Unsafe(f"call uses *args; {edit.keyword} may already be passed positionally inside it")
+        value = render_value(edit.value, fstring_quotes)
+        if isinstance(value, Unsafe):
+            return value
+        return _parenthesise_sole_generator(args).append(_keyword_arg(edit.keyword, value))
 
     if idx is None:
         return args  # nothing to do for this edit at this site
 
-    arg = args[idx]
+    arg = args.items[idx]
     if edit.kind == "rename_keyword":
-        if _keyword_index(args, edit.new_keyword) is not None:
+        if args.index(edit.new_keyword) is not None:
             return Unsafe(f"call already passes {edit.new_keyword}=; renaming {edit.keyword}= would duplicate it")
-        return args[:idx] + [arg.with_changes(keyword=cst.Name(edit.new_keyword))] + args[idx + 1 :]
+        return args.replace(idx, arg.with_changes(keyword=arg.keyword.with_changes(value=edit.new_keyword)))
 
     if edit.kind == "remove_keyword":
         if not is_side_effect_free(arg.value):
             return Unsafe(f"{edit.keyword}= value may have side effects; removing it would change behaviour")
-        return remove_arg(args, idx)
+        return args.remove(idx)
 
     if edit.kind == "move_keyword_into_dict":
-        target_idx = _keyword_index(args, edit.dict_keyword)
+        target_idx = args.index(edit.dict_keyword)
         if target_idx is None:
+            if any(a.star == "*" for a in args.items):
+                return Unsafe(f"call uses *args; {edit.dict_keyword} may already be passed positionally inside it")
+            key_node = _string_node(edit.dict_key, fstring_quotes)
+            if isinstance(key_node, Unsafe):
+                return key_node
             # Replace in place: same position, so evaluation order is unchanged.
-            quote = '"'
-            new_dict = cst.Dict([cst.DictElement(_string_key(edit.dict_key, quote), arg.value)])
-            return args[:idx] + [arg.with_changes(keyword=cst.Name(edit.dict_keyword), value=new_dict)] + args[idx + 1 :]
+            new_dict = cst.Dict([cst.DictElement(key_node, arg.value)])
+            return args.replace(idx, arg.with_changes(keyword=cst.Name(edit.dict_keyword), value=new_dict))
         if edit.when_dict_exists == "abstain":
             return Unsafe(f"call already passes {edit.dict_keyword}= and the rule says to abstain")
-        existing = args[target_idx].value
+        existing = args.items[target_idx].value
         if not isinstance(existing, cst.Dict):
             return Unsafe(f"{edit.dict_keyword}= is not a dict literal; cannot merge {edit.dict_key!r} safely")
         for el in existing.elements:
@@ -186,27 +377,164 @@ def _apply_edit(args: list, edit: ArgumentEdit) -> Union[list, Unsafe]:
                 return Unsafe(f"{edit.dict_keyword}= dict has a non-literal key; key conflicts cannot be ruled out")
             if key == edit.dict_key:
                 return Unsafe(f"{edit.dict_keyword}= already sets {edit.dict_key!r}; conflicting values")
-        if not is_side_effect_free(arg.value):
-            return Unsafe(f"{edit.keyword}= value is not side-effect free; moving it would change evaluation order")
-        element = cst.DictElement(_string_key(edit.dict_key, _quote_for(existing.elements)), arg.value)
-        merged = args[target_idx].with_changes(value=append_dict_element(existing, element))
-        args = args[:target_idx] + [merged] + args[target_idx + 1 :]
-        return remove_arg(args, idx)
+        hazard = _reordering_hazard(args, idx, target_idx)
+        if hazard is not None:
+            return hazard
+        key_node = _string_node(edit.dict_key, fstring_quotes, _quote_for(existing.elements))
+        if isinstance(key_node, Unsafe):
+            return key_node
+        element = cst.DictElement(key_node, arg.value)
+        merged = args.items[target_idx].with_changes(value=append_dict_element(existing, element))
+        return args.replace(target_idx, merged).remove(idx)
 
     raise AssertionError(f"unknown edit kind {edit.kind!r}")
 
 
-def plan_call_edits(call: cst.Call, op: ReplaceCall) -> Union[cst.Call, Unsafe]:
-    """Apply all of ``op``'s edits to ``call`` atomically, or explain why not."""
+def plan_call_edits(call: cst.Call, op: ReplaceCall, fstring_quotes: tuple = ()) -> Union[cst.Call, Unsafe]:
+    """Apply all of ``op``'s edits to ``call`` atomically, or explain why not.
+
+    ``fstring_quotes`` are the delimiters of the f-strings the call is in."""
     if any(arg.star == "**" for arg in call.args):
         return Unsafe("call uses **kwargs; the affected keywords may be hidden inside it")
-    args = list(call.args)
+    keywords = [arg.keyword.value for arg in call.args if arg.keyword is not None]
+    repeated = sorted({kw for kw in keywords if keywords.count(kw) > 1})
+    if repeated:
+        return Unsafe(f"call repeats keyword {repeated[0]}=, which is a syntax error in Python")
+    args = before = _read_args(call)
     for edit in op.argument_edits:
-        result = _apply_edit(args, edit)
+        result = _apply_edit(args, edit, fstring_quotes)
         if isinstance(result, Unsafe):
             return result
         args = result
-    return call.with_changes(args=args)
+    return call if args is before else _write_args(call, args)
+
+
+# --------------------------------------------------------------------------
+# Moving names between from-imports
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ImportMove:
+    """The planned rewrite of one ``from old import ...`` statement.
+
+    ``host`` is the ``SimpleStatementLine`` to split into two lines, or None
+    when the statement is rewritten in place (every name moves) or split with
+    a semicolon (it shares its line with other statements).
+    """
+
+    stmt: cst.ImportFrom
+    statements: tuple
+    host: Optional[cst.SimpleStatementLine] = None
+    leading_comments: tuple = ()
+    trailing_comment: Optional[cst.Comment] = None
+
+    def rewrites(self) -> dict:
+        if self.host is None:
+            return {id(self.stmt): self._replace_statement}
+        return {id(self.host): self._split_line}
+
+    def _replace_statement(self, updated: cst.ImportFrom):
+        if len(self.statements) == 1:
+            return self.statements[0].with_changes(semicolon=updated.semicolon)
+        kept, moved = self.statements
+        return cst.FlattenSentinel([
+            kept.with_changes(semicolon=cst.Semicolon(whitespace_after=_ONE_SPACE)),
+            moved.with_changes(semicolon=updated.semicolon),
+        ])
+
+    def _split_line(self, updated: cst.SimpleStatementLine):
+        kept, moved = self.statements
+        trailing = cst.TrailingWhitespace()
+        if self.trailing_comment is not None:
+            trailing = cst.TrailingWhitespace(whitespace=cst.SimpleWhitespace("  "), comment=self.trailing_comment)
+        return cst.FlattenSentinel([
+            updated.with_changes(body=[kept.with_changes(semicolon=updated.body[0].semicolon)]),
+            cst.SimpleStatementLine(
+                body=[moved],
+                leading_lines=[cst.EmptyLine(comment=c) for c in self.leading_comments],
+                trailing_whitespace=trailing,
+            ),
+        ])
+
+
+def dotted_name(path: str) -> Union[cst.Name, cst.Attribute]:
+    first, *rest = path.split(".")
+    node = cst.Name(first)
+    for part in rest:
+        node = cst.Attribute(value=node, attr=cst.Name(part))
+    return node
+
+
+def _read_import(stmt: cst.ImportFrom) -> _CommaList:
+    names = list(stmt.names)
+    last = names[-1]
+    if stmt.lpar is None:
+        return _CommaList.read(names, _NO_SPACE, _NO_SPACE)
+    closing = last.comma.whitespace_after if isinstance(last.comma, cst.Comma) else stmt.rpar.whitespace_before
+    return _CommaList.read(names, stmt.lpar.whitespace_after, closing)
+
+
+def _write_import(stmt: cst.ImportFrom, names: _CommaList) -> cst.ImportFrom:
+    items = names.written_items()
+    if stmt.lpar is None:
+        return stmt.with_changes(names=items)
+    rpar = stmt.rpar if names.trailing_comma else stmt.rpar.with_changes(whitespace_before=names.gaps[-1])
+    return stmt.with_changes(names=items, lpar=stmt.lpar.with_changes(whitespace_after=names.gaps[0]), rpar=rpar)
+
+
+def _take_comments(names: _CommaList, idx: int) -> tuple:
+    """Detach the comments that belong to ``names.items[idx]`` alone: own-line
+    comments directly above it and the one ending its line. A name that shares
+    its line with another leaves the comments where they are."""
+    before, after = names.gaps[idx], names.gaps[idx + 1]
+    starts_line = isinstance(before, cst.ParenthesizedWhitespace) or idx == 0
+    ends_line = isinstance(after, cst.ParenthesizedWhitespace)
+    if not (starts_line and ends_line):
+        return names, [], None
+    leading = [line.comment for line in _own_line_comments(before)]
+    trailing = _comment_of(after)
+    if leading:
+        before = before.with_changes(empty_lines=[line for line in before.empty_lines if line.comment is None])
+    gaps = names.gaps[:idx] + [before, _without_comment(after)] + names.gaps[idx + 2 :]
+    return _CommaList(names.items, gaps, names.trailing_comma), leading, trailing
+
+
+def plan_import_move(
+    stmt: cst.ImportFrom, moving: list, op: ChangeImport, host: Optional[cst.SimpleStatementLine]
+) -> Union[ImportMove, Unsafe]:
+    """Point the aliases ``moving`` (nodes of ``stmt.names``) at ``op.new_module``.
+
+    ``host`` is the line holding ``stmt`` alone, or None if the statement
+    shares its line. Names that are not moving keep their statement.
+    """
+    new_name = op.new_name or op.name
+    ids = {id(alias) for alias in moving}
+
+    def renamed(alias):
+        return alias.with_changes(name=alias.name.with_changes(value=new_name))
+
+    if len(ids) == len(stmt.names) or op.new_module == op.old_module:
+        names = [renamed(a) if id(a) in ids else a for a in stmt.names]
+        module = stmt.module if op.new_module == op.old_module else dotted_name(op.new_module)
+        return ImportMove(stmt, (stmt.with_changes(module=module, names=names),))
+
+    names, leading, trailing = _read_import(stmt), [], []
+    for alias in moving:
+        idx = next(i for i, item in enumerate(names.items) if item is alias)
+        names, above, beside = _take_comments(names, idx)
+        leading.extend(above)
+        trailing.extend([beside] if beside is not None else [])
+        names = names.remove(idx)
+    if len(trailing) > 1:  # one line can end in one comment only
+        leading, trailing = leading + trailing, []
+    if host is None and (leading or trailing):
+        return Unsafe("the statement shares its line with others, so the comment on the moved name has nowhere to go")
+    moved = cst.ImportFrom(
+        module=dotted_name(op.new_module),
+        names=[renamed(a).with_changes(comma=MaybeSentinel.DEFAULT) for a in moving],
+    )
+    return ImportMove(stmt, (_write_import(stmt, names), moved), host, tuple(leading), trailing[0] if trailing else None)
 
 
 # --------------------------------------------------------------------------
@@ -245,9 +573,14 @@ def rewrite_functions(op, decision) -> dict:
         for ref in decision.extra_nodes:
             fns[id(ref)] = lambda upd: upd.with_changes(value=new)
         return fns
+    if isinstance(op, ChangeImport):
+        fns = dict(decision.import_move.rewrites())
+        for ref in decision.extra_nodes:
+            fns[id(ref)] = lambda upd: upd.with_changes(value=op.new_name)
+        return fns
     if isinstance(op, ReplaceCall):
         def rebuild(upd):
-            planned = plan_call_edits(upd, op)
+            planned = plan_call_edits(upd, op, decision.fstring_quotes)
             if isinstance(planned, Unsafe):  # structure changed under us: refuse loudly
                 raise RuntimeError(f"edit plan became unsafe during rewrite: {planned}")
             return planned

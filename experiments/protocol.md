@@ -1,6 +1,6 @@
 # Molt experiment protocol
 
-**Version 0.6.0 — dated 2026-09-24.** 0.6.0 changes only the pinned model (§10, amendment log). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
+**Version 0.7.0 — dated 2026-12-23.** 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
 
 - replaces the non-executable v1 rule schema with `molt.rule.v2`;
 - relabels the V1 repair cap as a **provisional policy default**, not an empirically selected value;
@@ -71,7 +71,13 @@ The expansion order is NumPy → pandas 1→2 → urllib3 → HTTPX → pandas 3
 1. **Sweep (POLICY).** Development pilots evaluate **1, 2, 3 and 5** total proposals, counting the initial one. Budgets are read off paired prefixes of one trajectory per generation replicate. Every malformed, invalid, truncated or refused output consumes a proposal.
 2. **Selection rule (POLICY, registered now, applied at M5).** Let `S(b)` be the development verified-success count, summed over development repositories × generation replicates, at budget `b`. Choose the **smallest** `b ∈ {1,2,3,5}` such that `S(b) ≥ max_b' S(b') − max(1, ⌈0.10 × N_dev_runs⌉)`, where all required safety fixtures also pass at `b`. Ties go to the smaller `b`. The request count per success is reported alongside. Under the $0 regime, requests are the cost proxy.
 3. **V1 cap = 3 is a PROVISIONAL default, not an empirically selected value.** It exists only so downstream configuration has a placeholder. The M5 sweep selects the real cap by rule 2. The cap is frozen at M7/M8, before any held-out evaluation, and never chosen from held-out outcomes. If the sweep proves infeasible, a dated amendment records that before freeze, and the cap stays 3 with that weaker justification disclosed.
-4. **Withdrawn rationale.** v0.3.0/v0.4.0 justified the cap with ">80% of fixable errors resolve within two feedback rounds (BigBag, SPELL)". That figure was not verified against a specific reported result in those papers. It is withdrawn and is not used.
+4. **Clarifications (0.7.0, POLICY, registered before any sweep).**
+   - *Verified success* for `S(b)` needs a successful verification record **and** zero abstained sites and zero unanalysed files that could hide a site (`blocks_pass` in the engine result). An abstained required site is a non-success (ROADMAP). The verification-only count is recorded beside it.
+   - A replicate with no eligible rule at budget `b` contributes 0 to `S(b)`, and its safety fixtures count as *not run*, so `b` is not selectable.
+   - If no budget is selectable, no cap is selected; a dated amendment must say what happens next.
+   - A budget with `S(b) = 0` can satisfy the tolerance when `N_dev_runs` is small. The rule is applied as registered and the report must say that this happened.
+   - Transport failures consume no proposal, because no output exists. Budgets the trajectory did not reach are incomplete and are not scored.
+5. **Withdrawn rationale.** v0.3.0/v0.4.0 justified the cap with ">80% of fixable errors resolve within two feedback rounds (BigBag, SPELL)". That figure was not verified against a specific reported result in those papers. It is withdrawn and is not used.
 
 ---
 
@@ -148,6 +154,8 @@ Packet v0.2.0 changed only the output-format section (targeting `molt.rule.v2`) 
 ## 12. Pilot execution status — **IN PROGRESS (model availability)**
 
 Runs under `gemini-3.7-flash` (0.5.0): `20260923T185135Z-a258e9` and `20260923T191821Z-27f88d` got HTTP 503 on all requests. `20260923T185440Z-b6681d` produced 1 schema- and semantically-valid replicate (4,712 input / 525 output tokens, 10.3 s; applied unedited to the fixture repo it gave PASS; it omitted the optional `algorithms` abstention). The other replicate in that run failed with 503s. That replicate is retained as `gemini-3.7-flash` evidence. It is not pooled with replicates from the amended model.
+
+The first `gemini-3.5-flash` run, `20260923T192223Z-24aaf7`, also got HTTP 503 on all 6 requests. **No output from the currently pinned model has been observed.** On 2026-12-23 the operator could not confirm that the key's project is still on the Free Tier, so no further request was made (§13).
 
 Original 0.5.0 gate description:
 
@@ -262,6 +270,7 @@ If fewer than 3 migrations meet the floor, the result is reported as a feasibili
 - Families are ordered by `sha256(f"20260924:{migration_id}:{family_id}")` ascending. The first `n_dev` go to development.
 - A family already studied for rule design is forced into development. That increases `n_dev` if necessary, and the change is recorded.
 - Seed: **20260924**.
+- Clarifications (0.7.0, POLICY, before any split): forced-development families are **added to** the first `n_dev` families in hash order and never displace one. The 50% overlap is measured against the smaller repository's set of migration-relevant files, which links more repositories rather than fewer.
 
 **Audit sample (per migration × arm)**, ordered by `sha256(f"20260924:{site_or_repo_id}")`:
 
@@ -316,13 +325,15 @@ Existing languages remain optional comparators for the RQ4 ablation (c).
 
 ## 19. M0 definition-of-done status (2026-09-24)
 
+The pilot row was updated on 2026-12-23.
+
 | DoD item | Status | Evidence |
 | --- | --- | --- |
 | Closest-prior-art + RuleFlow reviews | DONE | [RELATED_WORK.md](../DOCS/RELATED_WORK.md) |
 | 6–8 candidate scorecards | DONE | [CANDIDATES.md](../DOCS/CANDIDATES.md), [candidates.json](candidates.json) (8) |
 | Pilot feasibility evidence, reproducible | DONE (probe-level; no admitted repositories yet) | [probes/](probes/), [probe_run_20260923.json](probes/results/probe_run_20260923.json) |
 | Pilot cost estimate | DONE as projection | [pilot_estimate.json](pilot_estimate.json) |
-| **Measured pilot generation (2 replicates)** | **IN PROGRESS**: 1 valid `gemini-3.7-flash` replicate; model amended to `gemini-3.5-flash` after 503s | §12; runner tests in `tests/test_pilot_runner.py` |
+| **Measured pilot generation (2 replicates)** | **IN PROGRESS**: 1 valid `gemini-3.7-flash` replicate; model amended to `gemini-3.5-flash` after 503s; 0 of 2 replicates from the pinned model | §12; runner tests in `tests/test_pilot_runner.py` |
 | Final RQs/hypotheses + practical-threshold policy | DONE | §1 |
 | Direct exemplar design | DONE (policy; interim PyJWT exemplar) | §18 |
 | Caching policy | DONE | §6 |
@@ -333,6 +344,29 @@ Existing languages remain optional comparators for the RQ4 ablation (c).
 | Dated protocol + hash | DONE | this file, [protocol.hash](protocol.hash) |
 
 **M0 is not closed** until the measured pilot run exists in `measured_runs/`, its values replace the projection's role in §8, and a dated amendment records the result.
+
+---
+
+## 20. Evidence recorded at 0.7.0 (2026-12-23)
+
+**Rule reuse on real repositories (static only).** The manual PyJWT rule was applied unchanged to three independent development families at pinned commits: [manifests](../benchmarks/pyjwt-1-to-2/manifests/), [hand labels](../benchmarks/pyjwt-1-to-2/site_labels.json), [results](reuse/results.json), reproduced by [run_reuse.py](reuse/run_reuse.py).
+
+| Repository | Required sites changed | Declared abstentions | Known breaks outside the bounded task |
+| --- | --- | --- | --- |
+| `drf-jwt` | 2 / 2 | 3 | 2 |
+| `graphql-jwt` | 1 / 1 | 0 | 2 |
+| `social-core` | 4 / 4 | 2 | 0 labelled |
+
+Limits of this evidence:
+
+- No test suite was executed on either PyJWT version, so it does not show that any repository works on 2.x. `drf-jwt` and `graphql-jwt` have labelled breaks the bounded task excludes (`encode()` returning `str`; the positional `verify` argument) and are expected to keep failing.
+- Every required site is an exception rename. No `verify_expiration=` site was found in these repositories, so that operation has fixture evidence only.
+- The labels come from one reviewer who had already seen an engine dry run. A separate plain-text inventory found no remaining old names.
+- The three repositories are permanently assigned to development. They were found by an informal search, not the §15 screening procedure, and are **not admitted**.
+
+**Container verification.** The harness ([VERIFICATION.md](../DOCS/VERIFICATION.md)) has only been tested against a scripted Docker CLI. Docker Desktop did not start on the development machine, so no container run exists.
+
+**`change_import`** is implemented in the engine, and semantic validation rejects more unusable bundles. The JSON Schema, its fields and `schema_version` are unchanged (§14 item 6: semantics documented in RULE_SPEC §3.6 are now executed rather than reported as unimplemented).
 
 ---
 
@@ -351,3 +385,7 @@ Existing languages remain optional comparators for the RQ4 ablation (c).
   - Probes made reusable and re-run (§2).
   - M0 status table (§19): M0 remains open, blocked only on the measured pilot run.
 - **0.6.0 (2026-09-24):** Pinned model `gemini-3.7-flash` → `gemini-3.5-flash` (same family, Free Tier listed). Reason: 17 of 18 requests across 3 runs returned HTTP 503 "high demand". One valid `gemini-3.7-flash` replicate was observed before this amendment. It is retained and reported separately, not pooled. The model choice was not influenced by its content. No other parameter changed.
+- **0.7.0 (2026-12-23):** No model output was observed between 0.6.0 and this amendment.
+  - Recorded pilot run `20260923T192223Z-24aaf7` (all 503) and the unconfirmed Free Tier status (§12).
+  - Clarified verified success, ineligible replicates, unselectable budgets and transport failures for the M5 rule (§5), and forced-development and overlap handling for the split (§16). None of these had been applied to data.
+  - Recorded static reuse evidence for three development repositories and its limits, the untested container harness, and the `change_import` implementation (§20).

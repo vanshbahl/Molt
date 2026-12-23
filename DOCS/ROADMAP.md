@@ -1,6 +1,6 @@
 # Molt development and research roadmap
 
-**Status (2026-09-24):** M0 is open and blocked on one external item: the measured PyJWT generation pilot, which needs operator confirmation of Gemini Free Tier status (see [protocol.md §12, §19](../experiments/protocol.md)). The M1 engine foundation exists in `src/molt/` (see [ENGINE.md](ENGINE.md)); M1 itself is not complete. M2–M9 have not started. Module names below, other than those that already exist, describe proposed work.
+**Status (2026-12-23):** the code for M1–M9 exists and is tested offline, but most gates are still open because they need live model calls, containers or admitted repositories. See [Milestone gates](#milestone-gates) for each one. No comparison result exists.
 
 ## Goal and implementation strategy
 
@@ -440,7 +440,20 @@ Pyright starts as a verifier. Its documented JSON output contains diagnostics, n
 
 ## Milestone gates
 
-**No gate is complete.** M0 is blocked only on the measured generation pilot. M1 has a foundation (engine, schema, fixtures, and behavioural tests for one PyJWT fixture) but not the full fixture matrix or Phase 1 rejection suite. M2–M9 have not started. Gate closure requires linked artifacts, not a progress percentage.
+| Gate | Status (2026-12-23) | What is missing |
+| --- | --- | --- |
+| M0 — Methodology | **Open** | The measured pilot on the pinned model. The one run got HTTP 503 on every request, and Free Tier status is unconfirmed. |
+| M1 — Manual rule reliable | **Evidence complete** | — ([fixture matrix](../tests/test_fixture_matrix.py), [ENGINE.md](ENGINE.md)) |
+| M2 — Reuse demonstrated | **Partial** | One unchanged rule handled all 7 labelled required sites in 3 real repositories ([results](../experiments/reuse/results.json)). No test suite was run, and all 7 sites are exception renames. |
+| M3 — Constrained inference | **Partial** | One recorded, unedited `gemini-3.7-flash` response validates and migrates a synthetic fixture. The pinned model has produced no output. |
+| M4 — Verification reproducible | **Tooling only** | No container has been run ([VERIFICATION.md](VERIFICATION.md)). |
+| M5 — Repair policy resolved | **Tooling only** | No repair prompt has been sent to a model; the cap of 3 is still provisional ([INFERENCE.md](INFERENCE.md)). |
+| M6 — Dataset frozen | **Tooling only** | No repository is admitted ([BENCHMARK.md](BENCHMARK.md)). |
+| M7 — Baselines ready | **Tooling only** | Arms A–F exist but have not run on development repositories in the harness. |
+| M8 — Held-out run | **Not started** | Needs M5–M7. |
+| M9 — Results | **Tooling only** | The report generator works; there are no results to report. |
+
+Gate closure requires linked artifacts, not a progress percentage. Tooling that has only been tested with fakes does not close a gate.
 
 | Gate | Required evidence |
 | --- | --- |
@@ -472,12 +485,10 @@ An undeclared feasibility-only pilot is not a completed V1 study; a three-migrat
 
 ## Immediate next work
 
-1. **Close M0.** Confirm in Google AI Studio that the Gemini key's project has no billing account. Then run `.venv/bin/python experiments/run_pyjwt_pilot.py --env-file .env --confirm-free-tier`. Record the measured validity/tokens/latency in a dated protocol amendment, replacing the projection's role.
-2. **Continue M1** on the existing engine:
-   - widen the PyJWT fixture matrix: relative imports, re-exports, conditional imports inside functions, encodings/CRLF, interacting operations;
-   - implement `change_import` for the Pydantic pilot;
-   - decide by evidence whether a positional/list edit is warranted for SQLAlchemy (schema version bump + amendment).
-3. **Start Phase 6 curation** for PyJWT development clients under protocol §§15–16, so M2 has real repositories.
+1. **Close M0.** Confirm in Google AI Studio that the Gemini key's project has no billing account. Then run `.venv/bin/python experiments/run_pyjwt_pilot.py --env-file .env --confirm-free-tier` and record the measurements in a dated protocol amendment.
+2. **Close M4, then M2.** Get Docker running, then run `python -m molt.verification reproduce` for the three manifests in `benchmarks/pyjwt-1-to-2/manifests/`. Expect `drf-jwt` and `graphql-jwt` to fail on PyJWT 2.x even after the rule, because of labelled breaks outside the bounded task. Decide by amendment whether to widen the task or choose other repositories.
+3. **Run Phase 6 screening** under protocol §§15–16. The three development repositories were not found by that procedure.
+4. **Run the M5 repair sweep**, after authoring and freezing its PyJWT safety fixtures.
 
 ## Decision status after this documentation pass
 

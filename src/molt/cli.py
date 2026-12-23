@@ -14,7 +14,7 @@ import shlex
 import sys
 from pathlib import Path
 
-from .engine import apply_rule
+from .engine import apply_rule, diff_bytes
 from .models import ABSTAIN, FAIL, PASS, UNVERIFIED
 from .schema import RuleValidationError, load_rule
 from .verifier import resolve_command
@@ -32,6 +32,17 @@ def _cmd_validate(args) -> int:
         return 1
     print(f"VALID {rule.bundle_id} {rule.bundle_version} ({len(rule.operations)} operations) sha256={rule.sha256}")
     return 0
+
+
+def _print_diff(diff: str) -> None:
+    """Emit the patch byte-exactly: sources need not be UTF-8."""
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is None:  # e.g. a StringIO in tests
+        print(diff, end="")
+        return
+    sys.stdout.flush()
+    buffer.write(diff_bytes(diff))
+    buffer.flush()
 
 
 def _cmd_apply(args) -> int:
@@ -56,7 +67,7 @@ def _cmd_apply(args) -> int:
     for issue in data["file_issues"]:
         print(f"  file issue {issue['file']}: {issue['kind']}: {issue['detail']}")
     if args.diff and data["diff"]:
-        print(data["diff"], end="")
+        _print_diff(data["diff"])
     v = data["verification"]
     print("Verification:")
     print(f"  {' '.join(v['command']) or '(none)'}: {v['status'].upper()}")

@@ -1,0 +1,74 @@
+{
+  "schema": "molt.regex_patterns.v1",
+  "migration_id": "pyjwt-1-to-2",
+  "authored_from": {
+    "file": "experiments/pilot_evidence_packet.md",
+    "packet_version": "0.2.0",
+    "sha256": "fe435f92314ee673d182cb96f818ace60693c3660e6ef9592bc205d4800b799e",
+    "note": "Written from this packet only. No client repository was consulted."
+  },
+  "authored_on": "2026-12-23",
+  "status": "development; frozen only when a method freeze records its hash",
+  "known_limits": [
+    "'import jwt as x' and 'from jwt import decode' calls are not matched.",
+    "Calls with more than two levels of nested parentheses, or with unbalanced parentheses inside strings, are not matched.",
+    "verify_expiration= values other than a name, a dotted name or 'not name' are left alone.",
+    "algorithms= is out of scope and is never added."
+  ],
+  "substitutions": [
+    {
+      "id": "attribute-ExpiredSignature",
+      "pattern": "\\bjwt\\.ExpiredSignature\\b",
+      "replacement": "jwt.ExpiredSignatureError"
+    },
+    {
+      "id": "attribute-InvalidAudience",
+      "pattern": "\\bjwt\\.InvalidAudience\\b",
+      "replacement": "jwt.InvalidAudienceError"
+    },
+    {
+      "id": "attribute-InvalidIssuer",
+      "pattern": "\\bjwt\\.InvalidIssuer\\b",
+      "replacement": "jwt.InvalidIssuerError"
+    },
+    {
+      "id": "imported-ExpiredSignature",
+      "file_must_match": "^[ \\t]*from[ \\t]+jwt[ \\t]+import\\b",
+      "pattern": "(?<![\\w.])ExpiredSignature\\b",
+      "replacement": "ExpiredSignatureError",
+      "note": "Text only: also renames the word in strings and comments of a file that has a 'from jwt import' line."
+    },
+    {
+      "id": "imported-InvalidAudience",
+      "file_must_match": "^[ \\t]*from[ \\t]+jwt[ \\t]+import\\b",
+      "pattern": "(?<![\\w.])InvalidAudience\\b",
+      "replacement": "InvalidAudienceError",
+      "note": "Text only: also renames the word in strings and comments of a file that has a 'from jwt import' line."
+    },
+    {
+      "id": "imported-InvalidIssuer",
+      "file_must_match": "^[ \\t]*from[ \\t]+jwt[ \\t]+import\\b",
+      "pattern": "(?<![\\w.])InvalidIssuer\\b",
+      "replacement": "InvalidIssuerError",
+      "note": "Text only: also renames the word in strings and comments of a file that has a 'from jwt import' line."
+    },
+    {
+      "id": "merge-into-earlier-options",
+      "pattern": "(\\bjwt\\.decode\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*?\\boptions\\s*=\\s*\\{)((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*?)\\bverify_expiration\\s*=\\s*((?:not\\s+)?[A-Za-z_][\\w.]*)(?=\\s*[,)])\\s*,?",
+      "replacement": "\\1\"verify_exp\": \\3, \\2",
+      "note": "options={...} comes before verify_expiration=."
+    },
+    {
+      "id": "merge-into-later-options",
+      "pattern": "(\\bjwt\\.decode\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*?)\\bverify_expiration\\s*=\\s*((?:not\\s+)?[A-Za-z_][\\w.]*)(?=\\s*[,)])\\s*,\\s*((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*?\\boptions\\s*=\\s*\\{)",
+      "replacement": "\\1\\3\"verify_exp\": \\2, ",
+      "note": "verify_expiration= comes before options={...}."
+    },
+    {
+      "id": "create-options",
+      "pattern": "(\\bjwt\\.decode\\((?!(?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*?\\boptions\\s*=)(?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*?)\\bverify_expiration\\s*=\\s*((?:not\\s+)?[A-Za-z_][\\w.]*)(?=\\s*[,)])",
+      "replacement": "\\1options={\"verify_exp\": \\2}",
+      "note": "The call has no options= argument. A call whose options= is not a dict literal is left alone."
+    }
+  ]
+}

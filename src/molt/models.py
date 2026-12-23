@@ -66,6 +66,14 @@ class ChangeImport:
     new_name: Optional[str] = None
     op: str = "change_import"
 
+    @property
+    def qualified_old_name(self) -> str:
+        return f"{self.old_module}.{self.name}"
+
+    @property
+    def qualified_new_name(self) -> str:
+        return f"{self.new_module}.{self.new_name or self.name}"
+
 
 @dataclass(frozen=True)
 class ReplaceCall:
@@ -155,8 +163,9 @@ class Site:
 @dataclass
 class FileIssue:
     file: str
-    kind: str  # "parse_error" | "invalid_output"
+    kind: str  # "parse_error" | "analysis_error" | "invalid_output" | "skipped_directory"
     detail: str
+    blocks_pass: bool = True  # the file could hide a site that no other record mentions
 
 
 @dataclass

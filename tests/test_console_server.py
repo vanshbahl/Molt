@@ -60,7 +60,7 @@ def test_bind_host_is_loopback_only():
 @pytest.fixture
 def live_server():
     server = serve.make_server(0)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     thread.start()
     try:
         yield server
