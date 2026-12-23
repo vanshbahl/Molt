@@ -36,7 +36,7 @@ One pass is arms A and B, once each, on the four development repositories. A scr
 
 ## Before a live run
 
-1. Choose the benchmark task. The trial uses the wide packet, which is still an unregistered draft.
+1. Choose the benchmark task. The trial uses the wide packet, which protocol 0.15.0 registers for the repair sweep only.
 2. Register the model for arms A and B (protocol §9), and set `direct_arms_registered_in` in [claude_config.json](../claude_config.json) in the same amendment. Without it the command below refuses to start. The protocol allows 10 calls per run, so the trial does one repository per command. A larger budget needs an amendment.
 3. Confirm that usage credits are off.
 

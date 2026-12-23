@@ -102,6 +102,7 @@ def run_sweep(trajectories: Iterable[dict]) -> dict:
         blocking = [r for r, p in prefixes if p["required_fixtures"] != "pass"]
         rows.append({
             "budget": b, "verified_successes": successes, "requests": requests,
+            "api_requests": sum(p.get("api_requests", p["requests"]) for _, p in prefixes),
             "excused_abstentions": sum(p["excused_abstentions"] for _, p in prefixes),
             "requests_per_success": round(requests / successes, 4) if successes else None,
             "marginal_successes": None if previous is None else successes - previous,

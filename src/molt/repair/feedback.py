@@ -20,6 +20,8 @@ from ..inference.evidence import require_development, sha256_text
 FEEDBACK_SCHEMA = "molt.repair_feedback.v1"
 MIN_TOTAL_CHARS = 4000
 _SHRINK_STEPS = (1, 2, 4, 8, 16, 32)
+# Logs give way before rules: the model cannot return a corrected bundle that it cannot read in full.
+_SCALES = [(d, 1) for d in _SHRINK_STEPS] + [(_SHRINK_STEPS[-1], r) for r in _SHRINK_STEPS[1:]]
 _LOCATION = re.compile(r"(?P<a>[\w./-]+\.py):(?P<al>\d{1,7})(?!\d)|File \"(?P<b>[^\"\n]+\.py)\", line (?P<bl>\d{1,7})(?!\d)")
 _CONTEXT_LINES = 3
 
@@ -48,9 +50,9 @@ def packet_chars(packet: dict) -> int:
 class _Trimmer:
     """Applies limits at one shrink step and records everything it removes."""
 
-    def __init__(self, limits: FeedbackLimits, divisor: int):
+    def __init__(self, limits: FeedbackLimits, divisor: int, rule_divisor: int):
         self.text_limit = max(1, limits.max_text_chars // divisor)
-        self.rule_limit = max(1, limits.max_rule_chars // divisor)
+        self.rule_limit = max(1, limits.max_rule_chars // rule_divisor)
         self.item_limit = max(1, limits.max_items // divisor)
         self.snippet_limit = max(1, limits.max_snippets // divisor)
         self.records = []
@@ -249,12 +251,12 @@ def build_feedback(candidate: dict, *, reference: Optional[dict] = None, regress
     for repo in (candidate["evaluation"] or {}).get("repositories", []):
         require_development(repo, f"feedback for {repo.get('repo_id')!r}")
     step = "minimal"
-    for divisor in _SHRINK_STEPS:
-        trim = _Trimmer(limits, divisor)
+    for divisor, rule_divisor in _SCALES:
+        trim = _Trimmer(limits, divisor, rule_divisor)
         packet = _body(candidate, reference, regression, trim)
         packet["truncations"] = trim.records
         if packet_chars(packet) <= limits.max_total_chars:
-            step = f"1/{divisor}"
+            step = f"1/{divisor}" + (f", rules 1/{rule_divisor}" if rule_divisor > 1 else "")
             break
     else:
         packet = _minimal(candidate, limits)

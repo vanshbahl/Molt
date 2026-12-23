@@ -201,6 +201,29 @@ def test_an_unusable_answer_uses_a_proposal_and_is_not_a_transport_failure(gate_
     assert not proposal.valid and proposal.outcome != "transport_failure" and proposal.error is None
 
 
+def test_a_complete_answer_survives_a_bad_end_of_the_process(gate_open):
+    for reply, note in (((1, stream("kept"), b""), "status 1"), (subprocess.TimeoutExpired("claude", 300, stream("kept")), "no answer within")):
+        result = ask(make(FakeCLI(reply)))
+        assert result["error"] is None and result["text"] == "kept" and note in result["raw_response"]["process_note"]
+
+
+def test_one_failed_sign_in_check_is_repeated_and_sends_nothing(gate_open, monkeypatch):
+    monkeypatch.setattr(cc, "LOCAL_WAIT_S", 0)
+    fails = [subprocess.TimeoutExpired("claude", 30), OSError("busy")]
+
+    class Flaky(FakeCLI):
+        def __call__(self, argv, *rest):
+            if argv[1] == "auth" and fails:
+                raise fails.pop(0)
+            return super().__call__(argv, *rest)
+
+    cli = Flaky(stream("ok"))
+    assert ask(make(cli))["text"] == "ok" and len(cli.calls) == 1
+    fails.extend([OSError("gone")] * 3)
+    with pytest.raises(ClientBlocked, match="could not be started"):
+        ask(make(cli))
+
+
 def test_a_billing_refusal_stops_later_calls(gate_open):
     client = make(FakeCLI(failure("unknown", 402)))
     assert ask(client)["permanent_error"]

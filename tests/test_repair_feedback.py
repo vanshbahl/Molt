@@ -144,3 +144,12 @@ def test_unusable_locations_in_untrusted_output_are_ignored(tmp_path, bad):
     (tmp_path / "app.py").write_text("one\ntwo\n")
     [only] = source_snippets(tmp_path, [stage(out=f"{bad}\napp.py:2: E")])
     assert (only["file"], only["reported_line"]) == ("app.py", 2)
+
+
+def test_logs_are_cut_before_rules():
+    rule = {"operations": [{"description": "d" * 400} for _ in range(10)]}  # longer than the manual wide rule
+    noisy = [repo(f"r{i}", stages=[stage(out="x" * 9000)], sites=[site("changed", j, "z" * 400) for j in range(15)]) for i in range(4)]
+    built = build_feedback(candidate(noisy, rule=rule), reference=candidate(noisy, rule=rule))
+    packet = built["packet"]
+    assert packet["previous_rule"] == packet["reference_rule"] == rule
+    assert built["record"]["limit_scale"] in ("1/4", "1/8") and built["record"]["chars"] <= 24000

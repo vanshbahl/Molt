@@ -71,6 +71,7 @@ class Proposal:
     finish_reason: Optional[str]
     usage: dict
     attempts: list
+    api_requests: Optional[int]  # with continuations and repeats inside the client, where they are reported
     latency_ms: Optional[float]
     model_requested: Optional[str]
     model_version: Optional[str]
@@ -246,7 +247,8 @@ def propose(client, system: str, turns: list, *, purpose: str, context: Optional
         rule=result.rule, rule_sha256=result.rule_sha256, issues=list(result.issues), codes=list(result.codes),
         fence_stripped=result.fence_stripped, response_text=text, response_sha256=sha256_text(text),
         finish_reason=response.get("finish_reason"), usage=dict(response.get("usage") or {}),
-        attempts=list(response.get("attempts") or []), latency_ms=response.get("latency_ms"),
+        attempts=list(response.get("attempts") or []),
+        api_requests=(response.get("raw_response") or {}).get("api_requests"), latency_ms=response.get("latency_ms"),
         model_requested=getattr(client, "model_requested", None), model_version=response.get("model_version"),
         source=source, error=response.get("error"), permanent_error=bool(response.get("permanent_error")),
         prompt=prompt, raw_path=str(raw_path) if raw_path else None)

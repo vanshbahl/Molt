@@ -26,8 +26,8 @@ import threading
 import time
 from typing import Callable, Optional
 
-from .claude_code import ClaudeCodeClient, parse_events, parse_version
-from .client import EMPTY_REPLY, ClientBlocked, encodable
+from .claude_code import ClaudeCodeClient, parse_events
+from .client import EMPTY_REPLY, encodable
 
 CLOSE_WAIT_S = 5
 
@@ -176,8 +176,7 @@ class ClaudeConversationClient(ClaudeCodeClient):
             self.close()
             known = self.cli_version
             self.check_gates()
-            if known and ".".join(map(str, parse_version(self._ask_cli("--version")))) != known:
-                raise ClientBlocked(f"Claude Code is no longer version {known}; runs with different versions are not pooled")
+            self._check_same_version(known)
         else:
             self.check_gates()
             # Read late output last: the gates take a moment, and a warning can follow the answer it belongs to.

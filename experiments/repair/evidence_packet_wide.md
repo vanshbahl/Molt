@@ -1,6 +1,6 @@
-# PyJWT 1→2 wide-task evidence packet — DRAFT v0.1.0
+# PyJWT 1→2 wide-task evidence packet v0.1.0
 
-**Status: draft. No model has seen it, and no protocol version registers it.** It covers the wide task of
+**Status: registered by protocol 0.15.0 (2026-12-23), after the operator approved it. No model had seen it then.** It covers the wide task of
 [protocol §22](../protocol.md) and asks for `molt.rule.v3`. The runner appends
 [rule_schema_v3.json](../rule_schema_v3.json). The task was widened after the container failures were seen, so this
 packet names site classes that are known to matter. It names no repository and contains no repository code.

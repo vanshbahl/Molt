@@ -168,7 +168,7 @@ def estimate(cache: Path) -> dict:
                    + BUDGET.max_requests * 8192 * PRICES["output"]) / 1e6, 2)
     return {
         "schema": "molt.direct_usage_estimate.v1", "status": "estimate; no model was called and nothing was measured",
-        "task": "wide PyJWT task with the unregistered packet draft",
+        "task": "wide PyJWT task with the wide evidence packet v0.1.0",
         "assumptions": ["the number of replies is scripted, not observed", "a failed test run returns the maximum of 12,000 characters",
                         "thinking tokens are 0, as in the pilot", "source code has as many characters per token as the pilot prompt",
                         "every earlier turn is read from the cache; the second price assumes the opposite",

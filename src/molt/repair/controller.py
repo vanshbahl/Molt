@@ -535,6 +535,7 @@ class RepairController:
             "complete": complete,
             "proposals_used": len(used),
             "requests": sum(len(p["attempts"]) for p in requests),
+            "api_requests": sum(max(len(p["attempts"]), p.get("api_requests") or 0) for p in requests),
             "usage": strict_totals(p["usage"] for p in requests),
             "status": "incomplete" if not complete else "rule_selected" if selected else "failed_rule",
             "selected_proposal_index": selected["proposal_index"] if selected else None,

@@ -32,6 +32,7 @@ from typing import Callable, Optional
 from .client import (LIVE, MAX_JSON_DEPTH, ClientBlocked, _count, _dict, _list, _result, _text, nested_deeper_than)
 
 ENV_PASSED = ("HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "CLAUDE_CONFIG_DIR")  # nothing that can carry a credential
+LOCAL_TRIES, LOCAL_WAIT_S = 3, 1  # for commands that ask the CLI about itself and send no prompt
 ZERO_COST_BASIS = "operator_assertion: claude.ai subscription with usage credits off; not a measurement"
 PERMANENT_HTTP = (400, 401, 402, 403, 404, 413, 422)
 PERMANENT_ERRORS = ("authentication_failed", "oauth_org_not_allowed", "billing_error", "account_on_hold",
@@ -134,11 +135,21 @@ class ClaudeCodeClient:
         return env
 
     def _ask_cli(self, *args) -> str:
-        try:
-            with tempfile.TemporaryDirectory(prefix="molt-claude-") as cwd:
-                return self._runner([self._executable, *args], b"", self._env(), cwd, 30)[1].decode("utf-8", "replace")
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise ClientBlocked(f"Claude Code could not be started: {type(exc).__name__}") from exc
+        for left in reversed(range(LOCAL_TRIES)):
+            try:
+                with tempfile.TemporaryDirectory(prefix="molt-claude-") as cwd:
+                    text = self._runner([self._executable, *args], b"", self._env(), cwd, 30)[1].decode("utf-8", "replace")
+                if text.strip() or not left:
+                    return text
+            except (OSError, subprocess.SubprocessError) as exc:
+                if not left:
+                    raise ClientBlocked(f"Claude Code could not be started: {type(exc).__name__}") from exc
+            time.sleep(LOCAL_WAIT_S)
+
+    def _check_same_version(self, known: Optional[str]) -> None:
+        """Between separate processes the installed CLI may have been updated."""
+        if known and ".".join(map(str, parse_version(self._ask_cli("--version")))) != known:
+            raise ClientBlocked(f"Claude Code is no longer version {known}; runs with different versions are not pooled")
 
     def check_gates(self) -> None:
         if os.environ.get("MOLT_NO_NETWORK"):
@@ -180,7 +191,9 @@ class ClaudeCodeClient:
 
     def generate(self, system: str, turns: list, *, purpose: str) -> dict:
         prompt = build_prompt(turns)
+        known = self.cli_version
         self.check_gates()
+        self._check_same_version(known)
         self.requests_sent += 1
         error, stderr = None, b""
         start = time.perf_counter()
@@ -195,7 +208,13 @@ class ClaudeCodeClient:
             except OSError as exc:
                 stdout, error = b"", f"the CLI could not be started: {type(exc).__name__}"
         latency_ms = round((time.perf_counter() - start) * 1000, 2)
-        return self._read(parse_events(stdout), error, stderr, latency_ms)
+        events, note = parse_events(stdout), None
+        result = next((e for e in events if e.get("type") == "result"), None)
+        if error and result and result.get("is_error") is False and any(e.get("type") == "assistant" for e in events):
+            error, note = None, error  # the answer was complete; only the end of the process went wrong
+        out = self._read(events, error, stderr, latency_ms)
+        out["raw_response"]["process_note"] = note
+        return out
 
     def _note_limits(self, events: list) -> None:
         for event in events:

@@ -1,8 +1,8 @@
 {
   "schema": "molt.repair_dry_run.v1",
   "note": "No model was asked. Proposal 1 is the bounded manual rule, proposal 2 the wide manual rule. It tests the loop and shows the highest score the known rules reach under protocol section 5 as amended at 0.13.0; it is not a repair result.",
-  "protocol_version": "0.13.0",
-  "run_id": "20261223T124158Z-4ae3d3",
+  "protocol_version": "0.15.0",
+  "run_id": "20261223T152924Z-0f96ae",
   "response_sources": [
     "replay:test_recording"
   ],
