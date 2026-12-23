@@ -1,5 +1,5 @@
 {
-  "$comment": "Labels for the wide rule (rule_wide.json), written before that rule or its engine operations existed, from reading every PyJWT call in the three repositories. Not blind: container results for the bounded rule and hand-written reference patches had been seen. One entry per logical site, as in site_labels.json. unaffected_calls was added later, after a review of the rule; it lists the remaining PyJWT-looking calls so that none can be missed silently.",
+  "$comment": "Labels for the wide rule (rule_wide.json), written before that rule or its engine operations existed, from reading every PyJWT call in the three repositories. Not blind: container results for the bounded rule and hand-written reference patches had been seen. One entry per logical site, as in site_labels.json. unaffected_calls was added later, after a review of the rule; it lists the remaining PyJWT-looking calls so that none can be missed silently. pyapns2 was added after the rule was finished and its output on that repository had been seen; its label is not evidence of recall.",
   "schema": "molt.site_labels.v1",
   "migration_id": "pyjwt-1-to-2",
   "labelled_at": "2026-12-23",
@@ -31,6 +31,14 @@
       "out_of_scope_breaks": [
         {"file": "graphql_jwt/utils.py", "line": 22, "why": "encode() in 1.x replaced datetime claims in the caller's dict with integers; 2.10.1 encodes a copy, so exp stays a datetime and later JSON output fails (added after the 2026-12-23 container run, which exposed it)"}
       ]
+    },
+    "pyapns2": {
+      "in_scope": [
+        {"file": "apns2/credentials.py", "line": 88, "site_class": "encode_result_decoded", "expected": "changed"}
+      ],
+      "human_decision": [],
+      "unaffected_calls": [],
+      "out_of_scope_breaks": []
     },
     "social-core": {
       "in_scope": [

@@ -133,7 +133,8 @@ def main(argv=None) -> int:
     cache.mkdir(parents=True, exist_ok=True)
     labels = json.loads(label_file.read_text(encoding="utf-8"))["repositories"]
     manifests = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((BENCH / "manifests").glob("*.json"))]
-    with ThreadPoolExecutor(4) as pool:
+    manifests = [m for m in manifests if m["repo_id"] in labels]  # pyapns2 belongs to the wide task only
+    with ThreadPoolExecutor(2) as pool:
         repos = list(pool.map(lambda m: evaluate(m, labels[m["repo_id"]], cache, rule), manifests))
     out = {
         "schema": "molt.reuse_result.v1",

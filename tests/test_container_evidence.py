@@ -18,7 +18,7 @@ def diffs(results: str) -> dict:
 
 
 RULE_DIFFS, WIDE_DIFFS = diffs("results.json"), diffs("results_wide.json")
-PASSING = {(r, "reference") for r in RULE_DIFFS} | {("drf-jwt", "wide"), ("social-core", "wide")}
+PASSING = {(r, "reference") for r in WIDE_DIFFS} | {("drf-jwt", "wide"), ("pyapns2", "wide"), ("social-core", "wide")}
 IDS = [f"{r['repo_id']}-{r['patch']}" for r in RUNS]
 
 
@@ -44,7 +44,8 @@ def test_static_results_belong_to_the_committed_rule_and_labels(scope):
 
 
 def test_every_repository_was_run_with_every_patch():
-    assert sorted((r["repo_id"], r["patch"]) for r in RUNS) == sorted((i, k) for i in RULE_DIFFS for k in ("rule", "wide", "reference"))
+    assert sorted((r["repo_id"], r["patch"]) for r in RUNS) == sorted(
+        [(i, "rule") for i in RULE_DIFFS] + [(i, k) for i in WIDE_DIFFS for k in ("wide", "reference")])
 
 
 @pytest.mark.parametrize("run", RUNS, ids=IDS)
@@ -68,7 +69,7 @@ def test_recorded_outcomes_are_the_documented_ones(run):
     assert (run["stages"]["patched_target"]["failed"] == 0) is run["reproduced"]
 
 
-@pytest.mark.parametrize("repo_id", sorted(RULE_DIFFS))
+@pytest.mark.parametrize("repo_id", sorted(WIDE_DIFFS))
 def test_reference_patches_obey_the_edit_policy(repo_id):
     manifest = load_manifest(BENCH / "manifests" / f"{repo_id}.json")
     result = evaluate_policy(reference(repo_id), manifest)

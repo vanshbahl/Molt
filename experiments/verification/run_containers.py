@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Run the three development repositories' own tests in containers (M4 evidence).
+"""Run the development repositories' own tests in containers (M4 evidence).
 
-Each repository goes through `reproduce` with three patches:
+Each repository goes through `reproduce` with these patches:
 
-- rule:      what the unchanged manual rule produced (the `diff` in ../reuse/results.json);
+- rule:      what the unchanged manual rule produced (the `diff` in ../reuse/results.json; not for pyapns2);
 - wide:      what the unchanged wide rule produced (../reuse/results_wide.json);
-- reference: benchmarks/pyjwt-1-to-2/reference_patches/, the rule's patch completed by hand.
+- reference: benchmarks/pyjwt-1-to-2/reference_patches/, the rule's patch completed by hand,
+             or upstream's own change for pyapns2.
 
 Repository code runs only inside the harness's containers. Needs Docker and a
 directory with one clone per repo_id:
@@ -85,17 +86,24 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source-root", type=Path, required=True)
     parser.add_argument("--artifact-dir", type=Path, required=True, help="full logs go here; keep it outside the repository")
-    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--repo", action="append", help="run only this repo_id and keep the other recorded runs")
     args = parser.parse_args()
     if args.artifact_dir.resolve().is_relative_to(ROOT):
         parser.error("--artifact-dir must be outside this repository")
     jobs = []
-    wide = rule_patches("results_wide.json")
-    for repo_id, diff in sorted(rule_patches("results.json").items()):
+    bounded, wide = rule_patches("results.json"), rule_patches("results_wide.json")
+    if unknown := set(args.repo or ()) - set(wide):
+        parser.error(f"unknown --repo {sorted(unknown)}")
+    chosen = args.repo or sorted(wide)
+    for repo_id in chosen:
         reference = (BENCH / "reference_patches" / f"{repo_id}.patch").read_bytes().decode()
-        jobs += [(repo_id, "rule", diff, args), (repo_id, "wide", wide[repo_id], args), (repo_id, "reference", reference, args)]
+        jobs += [(repo_id, "rule", bounded[repo_id], args)] if repo_id in bounded else []
+        jobs += [(repo_id, "wide", wide[repo_id], args), (repo_id, "reference", reference, args)]
     with ThreadPoolExecutor(args.workers) as pool:
         runs = list(pool.map(run, jobs))
+    kept = [r for r in json.loads(RESULTS.read_text())["runs"] if r["repo_id"] not in chosen] if args.repo else []
+    runs = sorted(kept + runs, key=lambda r: r["repo_id"])
     RESULTS.write_text(json.dumps({"schema": "molt.container_evidence.v1", "migration_id": "pyjwt-1-to-2", "runs": runs}, indent=2) + "\n")
     for r in runs:
         print(r["repo_id"], r["patch"], "reproduced" if r["reproduced"] else "NOT reproduced",

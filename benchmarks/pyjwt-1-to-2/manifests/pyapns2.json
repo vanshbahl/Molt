@@ -1,0 +1,88 @@
+{
+  "schema": "molt.repo_manifest.v1",
+  "repo_id": "pyapns2",
+  "migration_id": "pyjwt-1-to-2",
+  "family_id": "pr0ger-pyapns2",
+  "partition": "development",
+  "url": "https://github.com/Pr0Ger/PyAPNs2",
+  "commit_sha": "eecfbcbda2ff8d097d8f1c4b4ca8d40ec38be132",
+  "license": "MIT",
+  "python": "3.9",
+  "platform": "linux/arm64",
+  "image": "python:3.9-slim-bookworm",
+  "image_digest": "sha256:a02e9c5406c416c504d6c9a1a306ff4080c3173f1008d192f953bd20382a2d5c",
+  "dependency": {
+    "name": "PyJWT",
+    "old_version": "1.7.1",
+    "new_version": "2.10.1"
+  },
+  "requirements_old": [
+    "attrs==25.3.0",
+    "cffi==1.17.1",
+    "cryptography==3.4.8",
+    "freezegun==1.2.2",
+    "h2==2.6.2",
+    "hpack==3.0.0",
+    "hyper==0.7.0",
+    "hyperframe==3.2.0",
+    "iniconfig==2.1.0",
+    "packaging==26.2",
+    "pluggy==1.5.0",
+    "py==1.11.0",
+    "pycparser==2.23",
+    "pyjwt==1.7.1",
+    "pytest==6.2.5",
+    "python-dateutil==2.9.0.post0",
+    "six==1.16.0",
+    "toml==0.10.2"
+  ],
+  "requirements_new": [
+    "attrs==25.3.0",
+    "cffi==1.17.1",
+    "cryptography==3.4.8",
+    "freezegun==1.2.2",
+    "h2==2.6.2",
+    "hpack==3.0.0",
+    "hyper==0.7.0",
+    "hyperframe==3.2.0",
+    "iniconfig==2.1.0",
+    "packaging==26.2",
+    "pluggy==1.5.0",
+    "py==1.11.0",
+    "pycparser==2.23",
+    "pyjwt==2.10.1",
+    "pytest==6.2.5",
+    "python-dateutil==2.9.0.post0",
+    "six==1.16.0",
+    "toml==0.10.2"
+  ],
+  "setup_commands": [],
+  "test_command": [
+    "python",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "test"
+  ],
+  "probe_command": null,
+  "expected_tests": null,
+  "timeouts": {
+    "install_s": 600,
+    "test_s": 600
+  },
+  "edit_allowlist": [
+    "apns2/**/*.py"
+  ],
+  "edit_denylist": [
+    "test/**",
+    "**/test_*.py",
+    "**/conftest.py",
+    "setup.py",
+    "setup.cfg",
+    "tox.ini",
+    "requirements*"
+  ],
+  "notes": "Development only, and selected for success: picked on 2026-12-23 because the finished wide rule was expected to migrate it, not found by the protocol section 15 screening. It does not count towards any sample. The commit is the parent of 064c497, upstream's own PyJWT 2 change. Only the wide task applies."
+}

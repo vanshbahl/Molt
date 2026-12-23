@@ -1020,6 +1020,116 @@
       }
     },
     {
+      "repo_id": "pyapns2",
+      "commit_sha": "eecfbcbda2ff8d097d8f1c4b4ca8d40ec38be132",
+      "patch": "wide",
+      "dependency": {
+        "name": "PyJWT",
+        "old_version": "1.7.1",
+        "new_version": "2.10.1"
+      },
+      "python": "3.9",
+      "rounds": 2,
+      "reproduced": true,
+      "checks": {
+        "old_baseline_passes": true,
+        "target_failure_is_attributable": true,
+        "patched_target_passes": true,
+        "outcomes_identical": true
+      },
+      "stages": {
+        "old_baseline": {
+          "status": "success",
+          "patch_sha256": null,
+          "image": "python:3.9-slim-bookworm@sha256:a02e9c5406c416c504d6c9a1a306ff4080c3173f1008d192f953bd20382a2d5c",
+          "collected": 13,
+          "passed": 13,
+          "failed": 0,
+          "failed_tests": [],
+          "error_lines": {}
+        },
+        "unmodified_target": {
+          "status": "test_failure",
+          "patch_sha256": null,
+          "image": "python:3.9-slim-bookworm@sha256:a02e9c5406c416c504d6c9a1a306ff4080c3173f1008d192f953bd20382a2d5c",
+          "collected": 13,
+          "passed": 12,
+          "failed": 1,
+          "failed_tests": [
+            "test.test_credentials::test_token_expiration"
+          ],
+          "error_lines": {
+            "AttributeError: 'str' object has no attribute 'decode'": 1
+          }
+        },
+        "patched_target": {
+          "status": "success",
+          "patch_sha256": "e34c75fde874c33260c177b0b75092f2e5e2b932751657023613c450d9e42dbc",
+          "image": "python:3.9-slim-bookworm@sha256:a02e9c5406c416c504d6c9a1a306ff4080c3173f1008d192f953bd20382a2d5c",
+          "collected": 13,
+          "passed": 13,
+          "failed": 0,
+          "failed_tests": [],
+          "error_lines": {}
+        }
+      }
+    },
+    {
+      "repo_id": "pyapns2",
+      "commit_sha": "eecfbcbda2ff8d097d8f1c4b4ca8d40ec38be132",
+      "patch": "reference",
+      "dependency": {
+        "name": "PyJWT",
+        "old_version": "1.7.1",
+        "new_version": "2.10.1"
+      },
+      "python": "3.9",
+      "rounds": 2,
+      "reproduced": true,
+      "checks": {
+        "old_baseline_passes": true,
+        "target_failure_is_attributable": true,
+        "patched_target_passes": true,
+        "outcomes_identical": true
+      },
+      "stages": {
+        "old_baseline": {
+          "status": "success",
+          "patch_sha256": null,
+          "image": "python:3.9-slim-bookworm@sha256:a02e9c5406c416c504d6c9a1a306ff4080c3173f1008d192f953bd20382a2d5c",
+          "collected": 13,
+          "passed": 13,
+          "failed": 0,
+          "failed_tests": [],
+          "error_lines": {}
+        },
+        "unmodified_target": {
+          "status": "test_failure",
+          "patch_sha256": null,
+          "image": "python:3.9-slim-bookworm@sha256:a02e9c5406c416c504d6c9a1a306ff4080c3173f1008d192f953bd20382a2d5c",
+          "collected": 13,
+          "passed": 12,
+          "failed": 1,
+          "failed_tests": [
+            "test.test_credentials::test_token_expiration"
+          ],
+          "error_lines": {
+            "AttributeError: 'str' object has no attribute 'decode'": 1
+          }
+        },
+        "patched_target": {
+          "status": "success",
+          "patch_sha256": "9b7b585b9541c93b5bf04325e0588ba1ce285570b7081747b61b2995a81b51b9",
+          "image": "python:3.9-slim-bookworm@sha256:a02e9c5406c416c504d6c9a1a306ff4080c3173f1008d192f953bd20382a2d5c",
+          "collected": 13,
+          "passed": 13,
+          "failed": 0,
+          "failed_tests": [],
+          "error_lines": {}
+        }
+      }
+    },
+    {
       "repo_id": "social-core",
       "commit_sha": "b462a53314cd67bef05291277180ac7f655c80ba",
       "patch": "rule",

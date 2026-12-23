@@ -127,6 +127,42 @@
       "url": "https://github.com/flavors/django-graphql-jwt"
     },
     {
+      "commit_sha": "eecfbcbda2ff8d097d8f1c4b4ca8d40ec38be132",
+      "declared_abstentions": 0,
+      "deterministic": true,
+      "diff": "--- a/apns2/credentials.py\n+++ b/apns2/credentials.py\n@@ -87,7 +87,7 @@\n             }\n             jwt_token = jwt.encode(token_dict, self.__auth_key,\n                                    algorithm=self.__encryption_algorithm,\n-                                   headers=headers).decode('ascii')\n+                                   headers=headers)\n \n             # Cache JWT token for later use. One JWT token per connection.\n             # https://developer.apple.com/documentation/usernotifications/setting_up_a_remote_notification_server/establishing_a_token-based_connection_to_apns\n",
+      "engine_reason": "no verification command: the transformation is untested",
+      "engine_status": "UNVERIFIED",
+      "family_id": "pr0ger-pyapns2",
+      "file_issues": [],
+      "files_scanned": 6,
+      "label_mismatches": [],
+      "old_api_text_after": {},
+      "old_api_text_before": {},
+      "out_of_scope_breaks": 0,
+      "repo_id": "pyapns2",
+      "required_sites": 1,
+      "required_sites_changed": 1,
+      "rule_sha256": "0b8b3a8cb72bc639709b0b905c4355eb046d747aa229032c7031a16e6c39f705",
+      "second_pass_changed": 0,
+      "sites": [
+        {
+          "decision": "changed",
+          "file": "apns2/credentials.py",
+          "line": 88,
+          "op_id": "encode-returns-str"
+        }
+      ],
+      "summary": {
+        "abstained": 0,
+        "changed": 1,
+        "matched": 1
+      },
+      "test_suite": "not_run",
+      "unlabelled_calls": [],
+      "url": "https://github.com/Pr0Ger/PyAPNs2"
+    },
+    {
       "commit_sha": "b462a53314cd67bef05291277180ac7f655c80ba",
       "declared_abstentions": 1,
       "deterministic": true,
@@ -202,8 +238,8 @@
   "totals": {
     "declared_abstentions": 2,
     "label_mismatches": 0,
-    "repositories": 3,
-    "required_sites": 14,
-    "required_sites_changed": 14
+    "repositories": 4,
+    "required_sites": 15,
+    "required_sites_changed": 15
   }
 }
