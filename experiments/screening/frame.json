@@ -1,0 +1,528 @@
+{
+ "schema": "molt.candidate_frame.v1",
+ "migration_id": "pyjwt-1-to-2",
+ "order": "sha256(20260924:pyjwt-1-to-2:<repo in lower case>)",
+ "note": "Structural filter from file lists and text patterns. Nothing was installed or run; no repository is screened or admitted.",
+ "search_queries": [
+  "\"jwt.encode\" \"decode('utf-8')\" language:python",
+  "\"jwt.encode\" \"decode('ascii')\" language:python",
+  "\"jwt.encode\" \").decode()\" language:python",
+  "\"import jwt\" \"verify=False\" language:python",
+  "\"except jwt.ExpiredSignature:\" language:python",
+  "\"jwt.decode\" \"verify_expiration\" language:python",
+  "\"jwt.decode\" \"verify=True\" language:python",
+  "\"from jwt import ExpiredSignature\" language:python"
+ ],
+ "repositories_found": 3174,
+ "funnel": {
+  "looked at": 504,
+  "available and not a fork": 503,
+  "not read by the rule's author": 503,
+  "not a copy of a repository the author read": 501,
+  "has test files": 323,
+  "old API in its own code (text pattern)": 62,
+  "recognised licence": 31,
+  "declares its dependencies": 31,
+  "families": 29
+ },
+ "families_with_site_class": {
+  "encode_decode": 8,
+  "exception_alias": 13,
+  "verify_expiration": 6,
+  "verify_flag": 8
+ },
+ "families": [
+  [
+   {
+    "repo": "rychlis/django-jsonis",
+    "tree_sha": "4312e1d92067013b8c06a1482af6dbebb360dc63",
+    "license": "MIT",
+    "stars": 3,
+    "py_files": 13,
+    "test_files": 1,
+    "sites": {
+     "exception_alias": 1,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "mirest/ah-haven-space-sprinters",
+    "tree_sha": "00e08131d1c4d7785f127f8e1beb17488c8ca0fd",
+    "license": "BSD-3-Clause",
+    "stars": 2,
+    "py_files": 93,
+    "test_files": 13,
+    "sites": {
+     "exception_alias": 1,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "aurigadl/EnvReactAsk",
+    "tree_sha": "39f95c64342c8a68ba43c5e1e0c7090c2ff169b1",
+    "license": "GPL-3.0",
+    "stars": 2,
+    "py_files": 64,
+    "test_files": 13,
+    "sites": {
+     "exception_alias": 1,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "dcos/bouncer",
+    "tree_sha": "f2116912adc43dafbb4b96668ebca17b3f924603",
+    "license": "Apache-2.0",
+    "stars": 7,
+    "py_files": 44,
+    "test_files": 5,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 1
+    }
+   }
+  ],
+  [
+   {
+    "repo": "aswinnarayanan/imagetrove",
+    "tree_sha": "c571e3d97d037edc09cdd298ac1ce02fdc403943",
+    "license": "GPL-3.0",
+    "stars": 0,
+    "py_files": 364,
+    "test_files": 72,
+    "sites": {
+     "exception_alias": 1,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "hu-team/hubs_backend",
+    "tree_sha": "9ba1496fb3b31f8a1bad4ba27a72af7fcf267a9e",
+    "license": "GPL-3.0",
+    "stars": 1,
+    "py_files": 90,
+    "test_files": 5,
+    "sites": {
+     "exception_alias": 2,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 1
+    }
+   }
+  ],
+  [
+   {
+    "repo": "jattoabdul/vanhack-cms",
+    "tree_sha": "ab2cb054e35765531833afd98051027d891baf10",
+    "license": "MIT",
+    "stars": 0,
+    "py_files": 48,
+    "test_files": 2,
+    "sites": {
+     "exception_alias": 1,
+     "verify_expiration": 0,
+     "verify_flag": 1,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "ssnsbr/saleor",
+    "tree_sha": "bc878e65e52773875412bf620843cf1a36b12638",
+    "license": "BSD-3-Clause",
+    "stars": 0,
+    "py_files": 3483,
+    "test_files": 944,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 3,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "dcos/dcos-core-cli",
+    "tree_sha": "11f2a26fd568b5e1501057a62ad013eb79acfd92",
+    "license": "Apache-2.0",
+    "stars": 2,
+    "py_files": 107,
+    "test_files": 36,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 1
+    }
+   }
+  ],
+  [
+   {
+    "repo": "SAP/InfraBox-cli",
+    "tree_sha": "90804bae3f3dc9d76daaa7984972f7bfa90f0089",
+    "license": "Apache-2.0",
+    "stars": 20,
+    "py_files": 36,
+    "test_files": 4,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 0,
+     "verify_flag": 1,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "openknowledge-archive/dpr-api",
+    "tree_sha": "7a3bfda8de6a5d4c7ed83d6e37807d65463e78a1",
+    "license": "MIT",
+    "stars": 7,
+    "py_files": 55,
+    "test_files": 17,
+    "sites": {
+     "exception_alias": 1,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "sajjadium/ctf-archives",
+    "tree_sha": "d0bfa1841a3db4b0e790105ac10f002bd5ed8b00",
+    "license": "MIT",
+    "stars": 1676,
+    "py_files": 2690,
+    "test_files": 3,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 0,
+     "verify_flag": 1,
+     "encode_decode": 1
+    }
+   }
+  ],
+  [
+   {
+    "repo": "lyw02/vocarina",
+    "tree_sha": "5b93c6e233d3ceb7447de841c88bdad2358e0472",
+    "license": "GPL-3.0",
+    "stars": 1,
+    "py_files": 64,
+    "test_files": 3,
+    "sites": {
+     "exception_alias": 1,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "ZeroCater/zc_common",
+    "tree_sha": "47242d9095da4584f8e4cac77884e4980a8cd3c0",
+    "license": "MIT",
+    "stars": 0,
+    "py_files": 37,
+    "test_files": 7,
+    "sites": {
+     "exception_alias": 1,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "binxio/auth0-login",
+    "tree_sha": "bd905ca0539210d9c8bfdd941a284e0d7b59c97d",
+    "license": "Apache-2.0",
+    "stars": 15,
+    "py_files": 24,
+    "test_files": 1,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 0,
+     "verify_flag": 1,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "Polyconseil/django-mds",
+    "tree_sha": "964655d3f17d51e74e67ae4c7b62b446435b5506",
+    "license": "MIT",
+    "stars": 15,
+    "py_files": 85,
+    "test_files": 14,
+    "sites": {
+     "exception_alias": 1,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "mzntaka0/saasinit",
+    "tree_sha": "2ee632a6c8f72d05d0504f457f8ab659e262348d",
+    "license": "Apache-2.0",
+    "stars": 13,
+    "py_files": 41,
+    "test_files": 8,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 0,
+     "verify_flag": 1,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "michaelgobz/swiftmovers",
+    "tree_sha": "1615ae761f4611a93543b412591d80c3bd2c072c",
+    "license": "BSD-3-Clause",
+    "stars": 0,
+    "py_files": 1689,
+    "test_files": 613,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 3,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "Speedy1991/graphene-django-jwt",
+    "tree_sha": "d5a09785fdda31328e6a6dbdbbdf3436c9275435",
+    "license": "MIT",
+    "stars": 0,
+    "py_files": 38,
+    "test_files": 3,
+    "sites": {
+     "exception_alias": 1,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 1
+    }
+   }
+  ],
+  [
+   {
+    "repo": "snorkel-marlin-repos/saleor_saleor_pr_17024_f363d6a7-f70b-471e-a224-6f66f82f3be2",
+    "tree_sha": "3b4c233353d0a10ea7c6793a5e819aa44fabeeda",
+    "license": "BSD-3-Clause",
+    "stars": 0,
+    "py_files": 3721,
+    "test_files": 1002,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 5,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "muhammad-hashir-19/SQE-Saleor",
+    "tree_sha": "6e57043d0fc7092d39a0772f8cf5b8c006ab11c0",
+    "license": "BSD-3-Clause",
+    "stars": 0,
+    "py_files": 5237,
+    "test_files": 2266,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 2,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "LearningRegistry/LearningRegistry",
+    "tree_sha": "d9f0a8117a4adb8fcf6bf101d3d58d799463a2e2",
+    "license": "Apache-2.0",
+    "stars": 66,
+    "py_files": 167,
+    "test_files": 21,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 0,
+     "verify_flag": 1,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "easyline-taxi/easyline-backend",
+    "tree_sha": "e0845d28e76b778beacbc2e1e7955b57e557c682",
+    "license": "MIT",
+    "stars": 0,
+    "py_files": 93,
+    "test_files": 9,
+    "sites": {
+     "exception_alias": 1,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "snorkel-marlin-repos/saleor_saleor_pr_17134_931aa92e-27d4-4b58-aeca-65aa5e09d54b",
+    "tree_sha": "523122e0c8ae133fd77023391243c3bd489aff45",
+    "license": "BSD-3-Clause",
+    "stars": 0,
+    "py_files": 3548,
+    "test_files": 963,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 2,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   },
+   {
+    "repo": "utkarshq/ecom",
+    "tree_sha": "dde58bf90bd9a6facbfa3afd1025994715575133",
+    "license": "BSD-3-Clause",
+    "stars": 1,
+    "py_files": 3661,
+    "test_files": 986,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 2,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "czwiessler/sq-llm-docstring-gen-kt",
+    "tree_sha": "139b0ef71bb1fde01075a45f4d5c8f7a026f205f",
+    "license": "MIT",
+    "stars": 0,
+    "py_files": 26614,
+    "test_files": 3284,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 1
+    }
+   }
+  ],
+  [
+   {
+    "repo": "govau/notify-client-python",
+    "tree_sha": "f9a3242db7dea5da4dae73f8ee5dff43dfcb0915",
+    "license": "MIT",
+    "stars": 1,
+    "py_files": 25,
+    "test_files": 4,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 0,
+     "verify_flag": 2,
+     "encode_decode": 1
+    }
+   }
+  ],
+  [
+   {
+    "repo": "StrayCamel247/Django_web",
+    "tree_sha": "f7df1a7b101d41835a334b78cddf3570968799e4",
+    "license": "Apache-2.0",
+    "stars": 76,
+    "py_files": 174,
+    "test_files": 1,
+    "sites": {
+     "exception_alias": 3,
+     "verify_expiration": 0,
+     "verify_flag": 0,
+     "encode_decode": 1
+    }
+   }
+  ],
+  [
+   {
+    "repo": "snorkel-marlin-repos/saleor_saleor_pr_17421_65bcbfc5-ea33-435b-9199-10412a3e8137",
+    "tree_sha": "5c48cf8eafb287198a2b663b37b4b059beeb0720",
+    "license": "BSD-3-Clause",
+    "stars": 0,
+    "py_files": 3751,
+    "test_files": 1020,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 3,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   },
+   {
+    "repo": "snorkel-marlin-repos/saleor_saleor_pr_17375_e008fb67-c465-446e-8c0b-45596c00e098",
+    "tree_sha": "71283a27119f38b016b70b94b2049656016914dc",
+    "license": "BSD-3-Clause",
+    "stars": 0,
+    "py_files": 3779,
+    "test_files": 1033,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 3,
+     "verify_flag": 0,
+     "encode_decode": 0
+    }
+   }
+  ],
+  [
+   {
+    "repo": "openfido/openfido-app-service",
+    "tree_sha": "ad338ab767adfde455a2cea88dcf572022ebdf8c",
+    "license": "BSD-3-Clause",
+    "stars": 1,
+    "py_files": 45,
+    "test_files": 10,
+    "sites": {
+     "exception_alias": 0,
+     "verify_expiration": 0,
+     "verify_flag": 1,
+     "encode_decode": 0
+    }
+   }
+  ]
+ ]
+}
