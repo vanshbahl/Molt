@@ -73,6 +73,14 @@ def _result(*, source: str, attempts: list, latency_ms=None, error=None, permane
     return out
 
 
+EMPTY_REPLY = "(empty reply)"  # stands for a model turn without text
+
+
+def encodable(text: str) -> str:
+    """JSON can carry an unpaired surrogate, which no file, hash or log can store as UTF-8."""
+    return text.encode("utf-8", "replace").decode("utf-8")
+
+
 def _dict(value) -> dict:
     return value if isinstance(value, dict) else {}
 

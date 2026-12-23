@@ -1,0 +1,24 @@
+{
+  "schema": "molt.benchmark_config.v1",
+  "run_seed": 20260924,
+  "arms": {
+    "A": {
+      "replicates": 1,
+      "evidence": {"pyjwt-1-to-2": "experiments/repair/evidence_packet_wide.md"},
+      "budget": {"max_requests": 10, "max_test_runs": 3}
+    },
+    "B": {
+      "replicates": 1,
+      "evidence": {"pyjwt-1-to-2": "experiments/repair/evidence_packet_wide.md"},
+      "exemplar": {"pyjwt-1-to-2": "packet"},
+      "budget": {"max_requests": 10, "max_test_runs": 3}
+    }
+  },
+  "model_config": "experiments/claude_config.json",
+  "price_schedule": {
+    "input": 0,
+    "cached_input": 0,
+    "output": 0,
+    "basis": "operator_assertion: claude.ai subscription with usage credits off; not a measurement"
+  }
+}

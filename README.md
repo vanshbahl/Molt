@@ -93,7 +93,7 @@ Pilot repair budgets include **1, 2, 3, and 5 total proposals**, counting the in
 - Numeric expansion, split, audit and stop policies, plus the direct-exemplar design. Every number is labelled empirical, policy or provisional.
 - A hardened pilot runner.
 
-The protocol is registered at v0.13.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
+The protocol is registered at v0.14.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
 
 The V1 repair cap of 3 is a **provisional** default. The M5 development sweep selects the real value by a registered rule.
 
@@ -114,7 +114,7 @@ The V1 repair cap of 3 is a **provisional** default. The M5 development sweep se
 | Reuse on real code (M2) | [experiments/reuse/](experiments/reuse/) | One unchanged rule changed 7 of 7 labelled sites in 3 pinned repositories and left 5 security decisions to a human. That bounded rule alone makes none of their test suites pass |
 | Container verification (M4) | [VERIFICATION.md](DOCS/VERIFICATION.md) | Four real repositories, twice each in fresh containers: old passes, new fails, reference patch passes ([results](experiments/verification/results.json)). 17 deliberate failures classified as expected ([drills](experiments/verification/drills.json)) |
 | Rule generation and repair (M3, M5) | [INFERENCE.md](DOCS/INFERENCE.md) | Two of two measured Claude rules valid; repair loop run on containers with hand-written rules, never with a model |
-| Dataset, arms A–F, runner, report (M6–M9) | [BENCHMARK.md](DOCS/BENCHMARK.md) | Synthetic records, plus a [runner smoke test](experiments/smoke/README.md) on the development repositories |
+| Dataset, arms A–F, runner, report (M6–M9) | [BENCHMARK.md](DOCS/BENCHMARK.md) | Synthetic records, plus a [runner smoke test](experiments/smoke/README.md) on the development repositories. Arms A and B [run with the Claude client](experiments/direct/README.md) against a stand-in; no model has been called for them |
 
 ## Quickstart (local, zero cost)
 

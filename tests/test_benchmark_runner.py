@@ -371,6 +371,20 @@ def test_a_closed_gate_pauses_without_using_a_retry(tmp_path):
     assert rec["provenance"]["pauses"] == 3 and rec["cost_usd"] == pytest.approx(0.55) and rec["usage"]["calls"] == 12
 
 
+def test_every_stopped_attempt_keeps_its_transcript(tmp_path):
+    said = lambda text: {"transcript.json": text}
+    arm = FakeArm(ArmPaused("quota", dict(USAGE), 0.1, None, said("first")), ArmFailed("down", dict(USAGE), 0.1, None, said("second")),
+                  ArmPaused("quota", dict(USAGE), 0.1, None, said("third")), paid(), uses_model=True)
+    for _ in range(2):
+        with pytest.raises(RunPaused):
+            runner(tmp_path, arm).run()
+    assert runner(tmp_path, arm).run()["complete"]
+    kept = sorted((tmp_path / "out" / "artifacts").glob("*.stopped-*"))
+    assert [p.read_text() for p in kept] == ["first", "second", "third"]
+    logged = [e["artifacts"] for e in read_jsonl(tmp_path / "out" / "attempts.jsonl") if e["event"] in ("paused", "infrastructure_error")]
+    assert [list(a) for a in logged] == [[f"artifacts/{p.name}"] for p in kept]
+
+
 def test_a_tampered_patch_file_is_not_verified(tmp_path):
     ms = [manifest()]
     with pytest.raises(KeyboardInterrupt):

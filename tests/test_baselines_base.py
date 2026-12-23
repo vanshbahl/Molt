@@ -1,4 +1,5 @@
 import subprocess
+from pathlib import Path
 
 import pytest
 from benchmark_support import manifest
@@ -6,6 +7,7 @@ from benchmark_support import manifest
 from molt.baselines.base import changed_blocks, make_patch, may_edit, patch_files
 from molt.baselines.exemplar import build_exemplar, cap_patch, select_exemplar_source, split_packet
 
+ROOT = Path(__file__).resolve().parents[1]
 CASES = {
     "plain": (b"a\nb\nc\n", b"a\nB\nc\n"),
     "no newline at end": (b"a\nb", b"a\nB"),
@@ -91,8 +93,7 @@ def test_exemplar_drops_whole_hunks():
 
 
 def test_packet_split_separates_the_exemplar():
-    from pathlib import Path
-    packet = (Path(__file__).parents[1] / "experiments" / "pilot_evidence_packet.md").read_text(encoding="utf-8")
+    packet = (ROOT / "experiments" / "pilot_evidence_packet.md").read_text(encoding="utf-8")
     shared, exemplar = split_packet(packet)
     assert "jwt.ExpiredSignatureError" in shared and "Explicitly out of scope" in shared and "Negative / adversarial" in shared
     assert "def decode_token" not in shared and "def decode_token" in exemplar
@@ -100,3 +101,11 @@ def test_packet_split_separates_the_exemplar():
         assert text not in shared
     with pytest.raises(ValueError):
         split_packet("## Task\n\nno exemplar\n")
+
+
+def test_the_wide_packet_draft_gives_its_example_to_arm_b_only():
+    shared, exemplar = split_packet((ROOT / "experiments/repair/evidence_packet_wide.md").read_text(encoding="utf-8"))
+    assert "In-scope edit sites" in shared and "Sites that need a person" in shared and "Negative examples" in shared
+    assert "def read(" not in shared and "def read(" in exemplar and "def make(" in exemplar
+    for text in ("JSON migration rule bundle", "Output format", "molt.rule.v3", "move_flag_into_dict", "Packet ends above", "DRAFT"):
+        assert text not in shared and text not in exemplar

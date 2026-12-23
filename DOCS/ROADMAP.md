@@ -449,7 +449,7 @@ Pyright starts as a verifier. Its documented JSON output contains diagnostics, n
 | M4 — Verification reproducible | **Partial** | Three repositories pass twice with the wide rule alone, one of them picked because it was expected to; a fourth passes 104 of 113 tests ([protocol §22](../experiments/protocol.md)). The [live failure drills](../experiments/verification/drills.json) are done. Needs a person to confirm the [failure causes](../experiments/verification/failure_causes.md). |
 | M5 — Repair policy resolved | **Ready, needs approval** | Safety fixtures are frozen, the success rule is amended (protocol §5, rule 5) and the loop ran against the container harness with hand-written rules. No repair prompt has been sent to a model. A live run needs a person to [approve the evidence packet](../experiments/repair/README.md). |
 | M6 — Dataset frozen | **Tooling only** | No repository is screened or admitted. A [candidate list](../experiments/screening/README.md) of 29 families is ready for screening. |
-| M7 — Baselines ready | **Tooling only** | Arms C, E and F [ran on the development repositories](../experiments/smoke/README.md) in the harness. A and B cannot use the Claude client yet, and D needs a repaired rule. |
+| M7 — Baselines ready | **Tooling only** | Arms C, E and F [ran on the development repositories](../experiments/smoke/README.md) in the harness. A and B [work with the Claude client](../experiments/direct/README.md) against a stand-in for the API; a live run needs approval. D needs a repaired rule. |
 | M8 — Held-out run | **Not started** | Needs M5–M7. |
 | M9 — Results | **Tooling only** | The report generator works; there are no results to report. |
 
@@ -488,6 +488,7 @@ An undeclared feasibility-only pilot is not a completed V1 study; a three-migrat
 1. **Close M4.** A person fills in the last column of [failure_causes.md](../experiments/verification/failure_causes.md).
 2. **Run Phase 6 screening** from the [candidate list](../experiments/screening/README.md) under protocol §§15–16, after §16 is reviewed and the task is chosen. None of the four development repositories was found by that procedure.
 3. **Run the M5 repair sweep**, after [approving the evidence packet](../experiments/repair/README.md).
+4. **Measure arms A and B** on a development repository, after the [three decisions listed here](../experiments/direct/README.md#before-a-live-run).
 
 ## Decision status after this documentation pass
 

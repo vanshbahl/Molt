@@ -26,7 +26,7 @@ python -m molt.benchmark audit-sample OUT --inventory SITES.jsonl --out AUDIT
 python -m molt.reporting OUT --out REPORT
 ```
 
-`run` needs Docker. With arm A or B it also needs a model key and `--confirm-free-tier`; the live client applies those gates. Exit codes: 0 done, 1 refused or invalid, 3 paused or incomplete (run the same command again to continue).
+`run` needs Docker. With arm A or B it also needs a signed-in Claude Code and `--confirm-usage-credits-off`; the live client applies those gates. A run is refused if one repository may need more model calls than the model configuration allows, and paused if too few are left. Exit codes: 0 done, 1 refused or invalid, 3 paused or incomplete (run the same command again to continue).
 
 The configuration file format is documented in `src/molt/benchmark/config.py`.
 
@@ -78,6 +78,7 @@ A run ends in one of the contract's terminal statuses. Three cases need a note:
 | --- | --- |
 | Empty patch | `abstained`. The admitted repository is known to fail unmodified. |
 | Direct arm ran out of requests or tokens | The current tree is still verified. A pass is `success`, with `method_status: budget_exhausted` kept. Otherwise `budget_exhausted`. |
+| Direct arm filled its context with an append-only client (Claude) | As for requests, with `context_full: true`. |
 | Direct arm ran out of time | `timeout`, without verification. |
 
 A verification record that claims success without a passing test stage, without a passing probe when one is declared, or without a comparison with the old-version baseline, is treated as an infrastructure error.

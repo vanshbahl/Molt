@@ -18,9 +18,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 from typing import Callable, Mapping, Optional
 
-from ..benchmark.records import TOKEN_KEYS, sha256_json, sha256_text, sum_usage
+from ..benchmark.records import TOKEN_KEYS, add_known, sha256_json, sha256_text, sum_usage
 from ..parser import skip_directory
-from ..inference.client import ClientBlocked
+from ..inference.client import EMPTY_REPLY, ClientBlocked, encodable
 from .base import ArmFailed, ArmPaused, ArmResult, make_patch, may_edit
 from .exemplar import Exemplar
 
@@ -51,7 +51,8 @@ Rules:
 TOOLS = ("list_files", "search", "read_file", "edit_file", "run_tests")  # "finish" is handled by the loop
 
 # Credentials, permission, model name or quota: every later run would fail the same way, so the whole run stops.
-GATE_HTTP = (401, 403, 404, 429)
+GATE_HTTP = (401, 402, 403, 404, 429)
+REQUEST_HTTP = (400, 413, 422)  # permanent, but about this conversation only
 
 
 @dataclass(frozen=True)
@@ -68,7 +69,7 @@ class DirectBudget:
     max_wall_s: float = 1800.0
     max_total_tokens: Optional[int] = None
     max_result_chars: int = 12000
-    max_context_chars: int = 400000
+    max_context_chars: int = 400000  # beyond it old tool results are dropped, or the run ends if the client is append-only
 
     def __post_init__(self):
         for name in ("max_requests", "max_actions_per_request", "max_wall_s", "max_result_chars", "max_context_chars"):
@@ -88,11 +89,6 @@ class DirectContext:
 
 class ToolError(ValueError):
     """A refused or failed tool call; the message goes back to the model."""
-
-
-def _encodable(text: str) -> str:
-    """JSON can carry an unpaired surrogate, which no file, hash or log can store as UTF-8."""
-    return text.encode("utf-8", "replace").decode("utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -331,9 +327,12 @@ class DirectArm:
         )
         return "\n\n".join(parts) + "\n"
 
+    def _excess(self, turns: list) -> int:
+        return sum(len(t["text"]) for t in turns) - self.budget.max_context_chars
+
     def _fit(self, turns: list) -> list:
         """Drop the oldest tool results when the conversation exceeds its limit."""
-        excess = sum(len(t["text"]) for t in turns) - self.budget.max_context_chars
+        excess = self._excess(turns)
         out = list(turns)
         for i in range(2, len(out) - 1, 2):
             if excess <= 0:
@@ -344,17 +343,43 @@ class DirectArm:
         return out
 
     def run(self, manifest, repo, *, replicate, run_tests) -> ArmResult:
+        try:
+            return self._run(manifest, repo, run_tests)
+        finally:
+            self._close_client()  # no conversation outlives its run
+
+    def _close_client(self) -> None:
+        getattr(self.client, "close", lambda: None)()
+
+    def _run(self, manifest, repo, run_tests) -> ArmResult:
         context = self.contexts[manifest["migration_id"]]
         tools = RepositoryTools(repo, manifest, run_tests, self.budget)
         turns = [{"role": "user", "text": self.first_turn(context, manifest)}]
-        usages, transcript, versions = [], [], []
-        malformed, summary, status = 0, None, "budget_exhausted"
+        usages, transcript, versions, raw = [], [], [], []
+        malformed, summary, status, context_full, refused = 0, None, "budget_exhausted", False, False
+        append_only = getattr(self.client, "append_only", False)
         started = self._clock()
 
         def spent():
+            """Usage and price, after the client had its last chance to report paid usage."""
+            self._close_client()
             usage = sum_usage(usages)
+            if usages and getattr(self.client, "paid_usage_reported", False):
+                return usage, (None, "unavailable: the CLI reported that usage credits were being used")
             return usage, price_usage(usage, self.price_schedule)
 
+        def artifacts():
+            files = {"transcript.json": transcript, **({"responses.json": raw} if any(raw) else {})}
+            return {name: json.dumps(data, indent=1, ensure_ascii=True) + "\n" for name, data in files.items()}
+
+        def stop(kind, message):
+            """The error that ends this attempt, with everything the attempt used and said."""
+            return kind(message, *_flat(spent()), artifacts())
+
+        calls_left = getattr(self.client, "calls_left", None)
+        if calls_left is not None and calls_left < self.budget.max_requests:
+            # An unfinished conversation cannot be resumed, so a run that may not fit is not started.
+            raise stop(ArmPaused, f"{calls_left} model calls are left under the ceiling, but one run may need {self.budget.max_requests}")
         while len(usages) < self.budget.max_requests:
             if self._clock() - started > self.budget.max_wall_s:
                 status = "timeout"
@@ -363,20 +388,25 @@ class DirectArm:
             if self.budget.max_total_tokens is not None and usages:
                 known = [tokens[k] for k in ("prompt_tokens", "output_tokens")]
                 if None in known:
-                    raise ArmFailed("a token budget is set but the provider did not report usage", *_flat(spent()))
+                    raise stop(ArmFailed, "a token budget is set but the provider did not report usage")
                 if sum(known) + (tokens["thinking_tokens"] or 0) >= self.budget.max_total_tokens:
                     break
+            if append_only and self._excess(turns) > 0:
+                context_full = True
+                break
             try:
-                response = self.client.generate(SYSTEM_PROMPT, self._fit(turns), purpose=f"direct-{self.arm}")
+                response = self.client.generate(SYSTEM_PROMPT, turns if append_only else self._fit(turns), purpose=f"direct-{self.arm}")
             except ClientBlocked as exc:
-                raise ArmPaused(str(exc), *_flat(spent())) from exc
+                raise stop(ArmPaused, str(exc)) from exc
             usages.append(_call_usage(response))
+            raw.append(response.get("raw_response"))
             versions.append(response.get("model_version"))
             if response.get("error"):
                 last = (response.get("attempts") or [{}])[-1].get("http_status")
-                kind = ArmPaused if last in GATE_HTTP else ArmFailed
-                raise kind(f"model request failed: {response['error']}", *_flat(spent()))
-            text = _encodable(response.get("text") or "")
+                general = last in GATE_HTTP or (response.get("permanent_error") and last not in REQUEST_HTTP)
+                kind = ArmPaused if general else ArmFailed
+                raise stop(kind, f"model request failed: {response['error']}")
+            text = encodable(response.get("text") or "")
             entry = {"reply": text, "finish_reason": response.get("finish_reason"), "usage": usages[-1],
                      "latency_ms": response.get("latency_ms"), "results": []}
             transcript.append(entry)
@@ -391,19 +421,22 @@ class DirectArm:
                 actions = []
             for action in actions:
                 if isinstance(action, dict) and action.get("tool") == "finish":
-                    summary, done = _encodable(str(action.get("summary") or ""))[:2000], True
+                    summary, done = encodable(str(action.get("summary") or ""))[:2000], True
                     break
                 try:
                     result = tools.call(action)
                 except ToolError as exc:
                     result = f"error: {exc}"
                 except ArmFailed as exc:
-                    raise ArmFailed(str(exc), *_flat(spent())) from exc
-                entry["results"].append(_encodable(result))
+                    raise stop(ArmFailed, str(exc)) from exc
+                entry["results"].append(encodable(result))
             if done:
                 status = None
                 break
-            turns.append({"role": "model", "text": text or "(empty reply)"})
+            if response.get("conversation_open") is False:
+                refused = True
+                break
+            turns.append({"role": "model", "text": text or EMPTY_REPLY})
             turns.append({"role": "user", "text": "\n\n".join(
                 f"[result {i}]\n{r}" for i, r in enumerate(entry["results"], 1))
                 + f"\n\nReplies left: {self.budget.max_requests - len(usages)}. "
@@ -417,13 +450,16 @@ class DirectArm:
             generation_s=round(max(0.0, elapsed - tools.test_seconds), 6),
             provenance={
                 "method_status": status or "finished", "summary": summary, "requests": len(usages),
-                "malformed_replies": malformed, "test_runs": tools.test_runs,
+                "malformed_replies": malformed, "context_full": context_full, "ended_by_refusal": refused,
+                "api_requests": add_known((r or {}).get("api_requests") for r in raw), "test_runs": tools.test_runs,
                 "test_run_seconds": round(tools.test_seconds, 6), "refused_edits": tools.refused_edits,
                 "files_read": sorted(tools.files_read), "model_versions": sorted({v for v in versions if v}),
                 "transcript_sha256": sha256_json(transcript),
                 "exemplar_sha256": context.exemplar.sha256 if context.exemplar else None,
+                "client_config": getattr(self.client, "generation_config", None),
+                "list_price_equivalent_usd": add_known((r or {}).get("list_price_equivalent_usd") for r in raw),  # not a charge
             },
-            artifacts={"transcript.json": json.dumps(transcript, indent=1, ensure_ascii=True) + "\n"},
+            artifacts=artifacts(),
         )
 
 

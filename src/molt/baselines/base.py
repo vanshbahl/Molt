@@ -47,9 +47,10 @@ class ArmFailed(RuntimeError):
     """Infrastructure stopped the arm. Carries what the attempt already used."""
 
     def __init__(self, message: str, usage: Optional[dict] = None, cost_usd: Optional[float] = None,
-                 cost_basis: Optional[str] = None):
+                 cost_basis: Optional[str] = None, artifacts: Optional[Mapping] = None):
         super().__init__(message)
         self.usage, self.cost_usd, self.cost_basis = usage, cost_usd, cost_basis
+        self.artifacts = dict(artifacts or {})  # file name -> text, as in ArmResult
 
 
 class ArmPaused(ArmFailed):

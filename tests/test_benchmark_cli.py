@@ -94,6 +94,38 @@ def test_model_arms_need_the_operator_gate(root, monkeypatch, capsys):
     assert cli.main(argv) == 1 and "MOLT_NO_NETWORK" in capsys.readouterr().err and not (root / "out").exists()
 
 
+def claude_config(**extra):
+    return json.dumps({**json.loads((ROOT / "experiments" / "claude_config.json").read_text()), **extra})
+
+
+@pytest.mark.parametrize("registered, requests, message", [
+    (None, 5, "registers no model for arms A and B"),
+    ("synthetic", 30, "may need 30 model calls"),
+    ("synthetic", 5, "MOLT_NO_NETWORK"),
+])
+def test_the_claude_client_is_gated_before_any_container(root, monkeypatch, capsys, registered, requests, message):
+    monkeypatch.setattr(cli, "_verifier", lambda args: pytest.fail("the client gate must come first"))
+    config = json.loads((root / "config.json").read_text())
+    config.update(arms={"A": {"replicates": 1, "evidence": {MIGRATION: "packet.md"}, "budget": {"max_requests": requests}}}, model_config="model.json")
+    (root / "config.json").write_text(json.dumps(config))
+    (root / "model.json").write_text(claude_config(**({"direct_arms_registered_in": registered} if registered else {})))
+    argv = ["run", "--config", str(root / "config.json"), "--partition", "development", "--out", str(root / "out"), "--clones", "x",
+            "--root", str(root), "--confirm-usage-credits-off"]
+    assert cli.main(argv) == 1 and message in capsys.readouterr().err and not (root / "out").exists()
+
+
+def test_the_claude_client_needs_the_credit_assertion(root, monkeypatch):
+    from argparse import Namespace
+
+    from molt.inference.client import ClientBlocked
+
+    monkeypatch.delenv("MOLT_NO_NETWORK")
+    (root / "model.json").write_text(claude_config(direct_arms_registered_in="synthetic"))
+    with pytest.raises(ClientBlocked, match="usage credits are off"):
+        cli._client({"model_config": "model.json", "arms": {"A": {"budget": {"max_requests": 5}}}},
+                    Namespace(root=str(root), confirm_usage_credits_off=False))
+
+
 def test_pyjwt_configuration_builds_every_arm(tmp_path):
     packet, rule = "experiments/pilot_evidence_packet.md", f"migrations/{PYJWT}/rule.json"
     data = "src/molt/baselines/data/" + PYJWT

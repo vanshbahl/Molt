@@ -1,0 +1,260 @@
+{
+  "schema": "molt.direct_usage_estimate.v1",
+  "status": "estimate; no model was called and nothing was measured",
+  "task": "wide PyJWT task with the unregistered packet draft",
+  "assumptions": [
+    "the number of replies is scripted, not observed",
+    "a failed test run returns the maximum of 12,000 characters",
+    "thinking tokens are 0, as in the pilot",
+    "source code has as many characters per token as the pilot prompt",
+    "every earlier turn is read from the cache; the second price assumes the opposite",
+    "list prices are equivalents reported by the CLI, not charges, and do not say what share of the plan is used"
+  ],
+  "basis": {
+    "pilot_run": "20261223T095855Z-6e15f1",
+    "characters": 16898,
+    "prompt_tokens": 6841,
+    "characters_per_token": 2.47
+  },
+  "list_prices_usd_per_million_tokens": {
+    "input": 4.0,
+    "cache_write": 8.0,
+    "cache_read": 0.2,
+    "output": 20.0
+  },
+  "one_run_upper_bound": {
+    "replies": 30,
+    "context_tokens": 162939,
+    "list_price_equivalent_usd": 7.16
+  },
+  "one_pass_over_the_development_repositories": {
+    "short": {
+      "runs": 8,
+      "replies": 34,
+      "new_input_tokens": 105643,
+      "cached_input_tokens": 209920,
+      "output_tokens": 10630,
+      "list_price_equivalent_usd": 1.1,
+      "list_price_equivalent_usd_without_cache_hits": 2.737
+    },
+    "long": {
+      "runs": 8,
+      "replies": 162,
+      "new_input_tokens": 208047,
+      "cached_input_tokens": 3115729,
+      "output_tokens": 13242,
+      "list_price_equivalent_usd": 2.551,
+      "list_price_equivalent_usd_without_cache_hits": 26.855
+    }
+  },
+  "runs": [
+    {
+      "repo_id": "drf-jwt",
+      "arm": "A",
+      "player": "short",
+      "replies": 4,
+      "ended": "finished",
+      "largest_prompt_tokens": 15271,
+      "new_input_tokens": 15271,
+      "cached_input_tokens": 23202,
+      "output_tokens": 1707,
+      "list_price_equivalent_usd": 0.161,
+      "list_price_equivalent_usd_without_cache_hits": 0.342
+    },
+    {
+      "repo_id": "drf-jwt",
+      "arm": "B",
+      "player": "short",
+      "replies": 4,
+      "ended": "finished",
+      "largest_prompt_tokens": 15587,
+      "new_input_tokens": 15587,
+      "cached_input_tokens": 24148,
+      "output_tokens": 1707,
+      "list_price_equivalent_usd": 0.164,
+      "list_price_equivalent_usd_without_cache_hits": 0.352
+    },
+    {
+      "repo_id": "drf-jwt",
+      "arm": "A",
+      "player": "long",
+      "replies": 27,
+      "ended": "finished",
+      "largest_prompt_tokens": 29367,
+      "new_input_tokens": 29367,
+      "cached_input_tokens": 495472,
+      "output_tokens": 2260,
+      "list_price_equivalent_usd": 0.379,
+      "list_price_equivalent_usd_without_cache_hits": 4.244
+    },
+    {
+      "repo_id": "drf-jwt",
+      "arm": "B",
+      "player": "long",
+      "replies": 27,
+      "ended": "finished",
+      "largest_prompt_tokens": 29683,
+      "new_input_tokens": 29683,
+      "cached_input_tokens": 503670,
+      "output_tokens": 2260,
+      "list_price_equivalent_usd": 0.383,
+      "list_price_equivalent_usd_without_cache_hits": 4.312
+    },
+    {
+      "repo_id": "graphql-jwt",
+      "arm": "A",
+      "player": "short",
+      "replies": 4,
+      "ended": "finished",
+      "largest_prompt_tokens": 10979,
+      "new_input_tokens": 10979,
+      "cached_input_tokens": 20148,
+      "output_tokens": 1018,
+      "list_price_equivalent_usd": 0.112,
+      "list_price_equivalent_usd_without_cache_hits": 0.269
+    },
+    {
+      "repo_id": "graphql-jwt",
+      "arm": "B",
+      "player": "short",
+      "replies": 4,
+      "ended": "finished",
+      "largest_prompt_tokens": 11294,
+      "new_input_tokens": 11294,
+      "cached_input_tokens": 21094,
+      "output_tokens": 1018,
+      "list_price_equivalent_usd": 0.115,
+      "list_price_equivalent_usd_without_cache_hits": 0.279
+    },
+    {
+      "repo_id": "graphql-jwt",
+      "arm": "A",
+      "player": "long",
+      "replies": 23,
+      "ended": "finished",
+      "largest_prompt_tokens": 27871,
+      "new_input_tokens": 27871,
+      "cached_input_tokens": 416897,
+      "output_tokens": 1497,
+      "list_price_equivalent_usd": 0.336,
+      "list_price_equivalent_usd_without_cache_hits": 3.588
+    },
+    {
+      "repo_id": "graphql-jwt",
+      "arm": "B",
+      "player": "long",
+      "replies": 23,
+      "ended": "finished",
+      "largest_prompt_tokens": 28186,
+      "new_input_tokens": 28186,
+      "cached_input_tokens": 423836,
+      "output_tokens": 1497,
+      "list_price_equivalent_usd": 0.34,
+      "list_price_equivalent_usd_without_cache_hits": 3.646
+    },
+    {
+      "repo_id": "pyapns2",
+      "arm": "A",
+      "player": "short",
+      "replies": 4,
+      "ended": "finished",
+      "largest_prompt_tokens": 4398,
+      "new_input_tokens": 4398,
+      "cached_input_tokens": 8103,
+      "output_tokens": 491,
+      "list_price_equivalent_usd": 0.047,
+      "list_price_equivalent_usd_without_cache_hits": 0.11
+    },
+    {
+      "repo_id": "pyapns2",
+      "arm": "B",
+      "player": "short",
+      "replies": 4,
+      "ended": "finished",
+      "largest_prompt_tokens": 4713,
+      "new_input_tokens": 4713,
+      "cached_input_tokens": 9049,
+      "output_tokens": 491,
+      "list_price_equivalent_usd": 0.049,
+      "list_price_equivalent_usd_without_cache_hits": 0.12
+    },
+    {
+      "repo_id": "pyapns2",
+      "arm": "A",
+      "player": "long",
+      "replies": 7,
+      "ended": "finished",
+      "largest_prompt_tokens": 9343,
+      "new_input_tokens": 9343,
+      "cached_input_tokens": 31596,
+      "output_tokens": 516,
+      "list_price_equivalent_usd": 0.091,
+      "list_price_equivalent_usd_without_cache_hits": 0.338
+    },
+    {
+      "repo_id": "pyapns2",
+      "arm": "B",
+      "player": "long",
+      "replies": 7,
+      "ended": "finished",
+      "largest_prompt_tokens": 9659,
+      "new_input_tokens": 9659,
+      "cached_input_tokens": 33487,
+      "output_tokens": 516,
+      "list_price_equivalent_usd": 0.094,
+      "list_price_equivalent_usd_without_cache_hits": 0.355
+    },
+    {
+      "repo_id": "social-core",
+      "arm": "A",
+      "player": "short",
+      "replies": 5,
+      "ended": "finished",
+      "largest_prompt_tokens": 21543,
+      "new_input_tokens": 21543,
+      "cached_input_tokens": 51457,
+      "output_tokens": 2099,
+      "list_price_equivalent_usd": 0.225,
+      "list_price_equivalent_usd_without_cache_hits": 0.626
+    },
+    {
+      "repo_id": "social-core",
+      "arm": "B",
+      "player": "short",
+      "replies": 5,
+      "ended": "finished",
+      "largest_prompt_tokens": 21858,
+      "new_input_tokens": 21858,
+      "cached_input_tokens": 52719,
+      "output_tokens": 2099,
+      "list_price_equivalent_usd": 0.227,
+      "list_price_equivalent_usd_without_cache_hits": 0.639
+    },
+    {
+      "repo_id": "social-core",
+      "arm": "A",
+      "player": "long",
+      "replies": 24,
+      "ended": "finished",
+      "largest_prompt_tokens": 36811,
+      "new_input_tokens": 36811,
+      "cached_input_tokens": 601757,
+      "output_tokens": 2348,
+      "list_price_equivalent_usd": 0.462,
+      "list_price_equivalent_usd_without_cache_hits": 5.156
+    },
+    {
+      "repo_id": "social-core",
+      "arm": "B",
+      "player": "long",
+      "replies": 24,
+      "ended": "finished",
+      "largest_prompt_tokens": 37127,
+      "new_input_tokens": 37127,
+      "cached_input_tokens": 609014,
+      "output_tokens": 2348,
+      "list_price_equivalent_usd": 0.466,
+      "list_price_equivalent_usd_without_cache_hits": 5.216
+    }
+  ]
+}

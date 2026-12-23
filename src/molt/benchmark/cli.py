@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from ..baselines.direct_llm import DirectBudget
 from .audit import audit_sample
 from .config import build_arms, load_config
 from .dataset import PROBE_DIR, DatasetError, dataset_freeze_issues, dataset_issues, freeze_dataset, load_dataset, screening_report
@@ -57,13 +58,23 @@ def _cmd_freeze_method(args) -> int:
 
 
 def _client(config: dict, args):
-    """The gated live client. It refuses to exist without a key and the operator's free-tier confirmation."""
+    """The gated live client. It sends nothing without the operator's assertion that calls cost no money."""
+    from ..inference.claude_conversation import ClaudeConversationClient
     from ..inference.client import GeminiClient
 
     model = json.loads((Path(args.root) / config["model_config"]).read_text(encoding="utf-8"))
     if model.get("client") == "claude_code":
-        raise SystemExit("arms A and B are not available with the Claude Code client yet: it accepts user turns only "
-                         "(protocol section 9 leaves their model open)")
+        if not model.get("direct_arms_registered_in"):
+            raise ValueError(f"the protocol registers no model for arms A and B yet (section 9); the amendment that does so must "
+                             f"also set direct_arms_registered_in in {config['model_config']}")
+        client = ClaudeConversationClient(model, usage_credits_off=args.confirm_usage_credits_off)
+        for arm in sorted({"A", "B"} & set(config["arms"])):
+            needed = DirectBudget(**(config["arms"][arm].get("budget") or {})).max_requests
+            if needed > client.max_calls:
+                raise ValueError(f"arm {arm} may need {needed} model calls for one repository, but {config['model_config']} "
+                                 f"allows {client.max_calls} per run (protocol section 13)")
+        client.check_gates()
+        return client
     return GeminiClient.from_env(model, env_file=args.env_file, free_tier_confirmed=args.confirm_free_tier)
 
 
@@ -135,7 +146,7 @@ def main(argv=None) -> int:
     c.add_argument("--engine-commit", required=True)
     c.add_argument("--root", default=".")
     c.add_argument("--protocol", default="experiments/protocol.md")
-    c = command("run", _cmd_run, "run or resume a plan; needs Docker, and a model key for arms A and B", dataset=False)
+    c = command("run", _cmd_run, "run or resume a plan; needs Docker, and a signed-in model client for arms A and B", dataset=False)
     c.add_argument("--config", required=True)
     c.add_argument("--partition", choices=("development", "held_out"), required=True)
     c.add_argument("--out", required=True)
@@ -148,6 +159,8 @@ def main(argv=None) -> int:
     c.add_argument("--protocol", default="experiments/protocol.md")
     c.add_argument("--env-file", help="dotenv file holding the model key; never read implicitly")
     c.add_argument("--confirm-free-tier", action="store_true", help="assert that the key's project has no billing account")
+    c.add_argument("--confirm-usage-credits-off", action="store_true",
+                   help="assert that usage credits are off in the Claude account (Claude client)")
     c.add_argument("--limit", type=int, help="run at most this many assignments, then stop")
     c = command("audit-sample", _cmd_audit_sample, "draw the registered audit sample", dataset=False)
     c.add_argument("runs", help="runner output directory")

@@ -95,7 +95,7 @@ def split_packet(packet: str) -> tuple:
     shared, exemplar = [], []
     for section in sections:
         title = section.split("\n", 1)[0]
-        if title.startswith("## Frozen development exemplar"):
+        if title.startswith("## Frozen development exemplar") or title.strip() == "## Example":
             exemplar.append(section)
         elif title.startswith("## Output format"):
             continue

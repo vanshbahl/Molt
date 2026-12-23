@@ -423,13 +423,13 @@ class BenchmarkRunner:
                     if stored["terminal_status"] is not None and status != "success":
                         status = stored["terminal_status"]
             except ArmPaused as exc:
-                self._log("paused", a, **self._failure(exc))
+                self._log("paused", a, **self._failure(exc), artifacts=self._keep(a, state, exc))
                 raise RunPaused(f"{a.run_id}: {exc}") from exc
             except FreezeError as exc:  # the operator's setup is wrong, not the run: keep its retries
                 self._log("paused", a, **self._failure(ArmFailed(str(exc), *self._no_new_spend())))
                 raise
             except ArmFailed as exc:
-                self._log("infrastructure_error", a, **self._failure(exc))
+                self._log("infrastructure_error", a, **self._failure(exc), artifacts=self._keep(a, state, exc))
                 continue
             except Exception as exc:  # a crash must end in a recorded status, not a missing run
                 failed = ArmFailed(f"{type(exc).__name__}: {exc}", *(() if uses_model else self._no_new_spend()))
@@ -447,16 +447,24 @@ class BenchmarkRunner:
         if result.patch:
             patch_path = f"patches/{a.run_id}.patch"
             (self.out / patch_path).write_bytes(result.patch.encode("utf-8", "surrogateescape"))
-        artifacts = {}
-        for name, text in sorted(result.artifacts.items()):
-            rel = f"artifacts/{a.run_id}.{Path(name).name}"
-            (self.out / rel).write_text(text, encoding="utf-8")
-            artifacts[rel] = sha256_text(text)
+        artifacts = self._write_artifacts(a.run_id, result.artifacts)
         fields = {k: getattr(result, k) for k in (
             "terminal_status", "verify_anyway", "sites", "usage", "cost_usd", "cost_basis", "generation_s",
             "application_s", "rule_sha256", "provenance")}
         return self._log("generated", a, patch_path=patch_path, patch_sha256=sha256_text(result.patch) if result.patch else None,
                          artifacts=artifacts, **fields)
+
+    def _write_artifacts(self, stem: str, files: Mapping) -> dict:
+        out = {}
+        for name, text in sorted(files.items()):
+            rel = f"artifacts/{stem}.{Path(name).name}"
+            (self.out / rel).write_text(text, encoding="utf-8")
+            out[rel] = sha256_text(text)
+        return out
+
+    def _keep(self, a: Assignment, state: _State, exc: ArmFailed) -> dict:
+        """What a failed or paused attempt had said so far, under a name that no other attempt uses."""
+        return self._write_artifacts(f"{a.run_id}.stopped-{state.started + state.pauses + 1}", exc.artifacts)
 
     def _verify(self, a: Assignment, manifest: Mapping, stored: Mapping) -> dict:
         raw = (self.out / stored["patch_path"]).read_bytes()

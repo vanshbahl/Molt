@@ -40,11 +40,13 @@ def limit(status):
     return {"type": "rate_limit_event", "rate_limit_info": {"status": status, "resetsAt": 1}}
 
 
-def failure(kind, http=None, message="failed"):
+def failure(kind, http=None, message="failed", replies=(), **result):
+    """An answer that the CLI reports as an error, after any partial replies."""
     return "\n".join(map(json.dumps, [
         {"type": "system", "subtype": "init", "tools": [], "mcp_servers": [], "apiKeySource": "none"},
+        *({"type": "assistant", "message": {"id": f"m{i}", "model": MODEL, "content": [{"type": "text", "text": t}]}} for i, t in enumerate(replies)),
         {"type": "assistant", "error": kind, "is_api_error_message": True, "message": {"model": "<synthetic>", "content": []}},
-        {"type": "result", "subtype": "success", "is_error": True, "result": message, "api_error_status": http}])).encode()
+        {"type": "result", "subtype": "success", "is_error": True, "result": message, "api_error_status": http, **result}])).encode()
 
 
 class FakeCLI:
@@ -100,6 +102,7 @@ def test_the_call_is_isolated_and_uses_the_pin(gate_open, monkeypatch):
         assert argv[argv.index(flag) + 1] == value
     assert {"--safe-mode", "--restricted", "--strict-mcp-config", "--no-session-persistence"} <= set(argv)
     assert call["env"]["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "8192"
+    assert call["env"]["CLAUDE_CODE_DISABLE_ATTACHMENTS"] == "1"  # "@file" in repository text stays text
 
 
 @pytest.mark.parametrize("cli, options, message", [
@@ -142,6 +145,14 @@ def test_a_limit_warning_keeps_the_answer_and_pauses_later_calls(gate_open):
     assert len(cli.calls) == 1
 
 
+def test_paid_usage_reported_by_the_cli_pauses_later_calls(gate_open):
+    paid = {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "isUsingOverage": True}}
+    client = make(FakeCLI(stream("kept", extra=[paid])))
+    assert ask(client)["text"] == "kept"
+    with pytest.raises(ClientBlocked, match="usage credits are being used"):
+        ask(client)
+
+
 def test_a_refusal_by_the_plan_limit_is_reported_as_429_and_pauses(gate_open):
     client = make(FakeCLI(failure("rate_limit", message="limit reached")))
     result = ask(client)
@@ -171,6 +182,38 @@ def test_cut_off_and_refused_answers_are_marked(gate_open):
     assert ask(make(FakeCLI(stream(stop="max_tokens"))))["truncated"]
     assert ask(make(FakeCLI(stream(ids=("m1", "m2")))))["truncated"]
     assert ask(make(FakeCLI(stream(stop="refusal"))))["blocked"]
+
+
+# As the installed CLI reports them: four cut replies, two refusals, two empty replies.
+TOO_LONG = failure("max_output_tokens", replies=["cut"] * 4, stop_reason="stop_sequence", num_turns=4)
+REFUSED = failure("invalid_request", stop_reason="refusal", num_turns=2)
+NO_TEXT = b'{"type": "system", "subtype": "init", "apiKeySource": "none"}\n' \
+          b'{"type": "result", "is_error": false, "stop_reason": "end_turn", "num_turns": 2, "result": ""}'
+
+
+@pytest.mark.parametrize("reply, field, requests", [(TOO_LONG, "truncated", 4), (REFUSED, "blocked", 2), (NO_TEXT, None, 2)])
+def test_an_unusable_answer_uses_a_proposal_and_is_not_a_transport_failure(gate_open, tmp_path, reply, field, requests):
+    result = ask(make(FakeCLI((1, reply, b""))))  # the CLI exits with 1 after an error
+    if field:
+        assert result["error"] is None and not result["permanent_error"] and result[field]
+        assert result["raw_response"]["api_requests"] == requests
+    proposal = propose(make(FakeCLI(reply)), "SYSTEM", TURNS, purpose="t", ledger=UsageLedger(tmp_path / "u.jsonl"), raw_dir=tmp_path)
+    assert not proposal.valid and proposal.outcome != "transport_failure" and proposal.error is None
+
+
+def test_a_billing_refusal_stops_later_calls(gate_open):
+    client = make(FakeCLI(failure("unknown", 402)))
+    assert ask(client)["permanent_error"]
+    with pytest.raises(ClientBlocked, match="billing"):
+        ask(client)
+
+
+def test_paid_usage_is_not_booked_as_free(gate_open, tmp_path):
+    paid = {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed_warning", "isUsingOverage": True}}
+    ledger = UsageLedger(tmp_path / "usage.jsonl")
+    propose(make(FakeCLI(stream(extra=[paid]))), "SYSTEM", TURNS, purpose="t", ledger=ledger, raw_dir=tmp_path / "raw")
+    entry, = ledger.entries()
+    assert entry["cost_usd"] is None
 
 
 def test_retries_inside_the_cli_are_counted(gate_open):

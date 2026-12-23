@@ -1,0 +1,25 @@
+{
+  "schema": "molt.cli_probe.v1",
+  "model_called": false,
+  "cli_version": "2.1.357",
+  "characters_added_by_the_cli": 1141,
+  "limits": "dummy API key instead of the claude.ai sign-in; server-side cache hits are not observable here",
+  "checks": {
+    "the tool loop finishes and produces the expected edit": true,
+    "one request per message": true,
+    "every request holds exactly the turns Molt believes were sent": true,
+    "each request repeats the previous one and appends to it": true,
+    "system prompt and settings are the same in every request": true,
+    "the end of every request is marked for caching": true,
+    "pinned model, low effort, 8192 output tokens, no tools": true,
+    "mentioned files are not loaded": true,
+    "repository text triggers no extra instruction": true,
+    "a cut-off reply is reported as truncated, although the CLI continues it itself": true,
+    "the conversation can go on after a cut-off reply": true,
+    "a reply cut off four times counts as an answer, and the conversation goes on": true,
+    "a reply empty twice counts as an answer, and the conversation goes on": true,
+    "a repeated refusal counts as an answer and ends the conversation": true,
+    "a server error is returned with its status and ends the conversation": true,
+    "a message of 400,000 characters arrives whole": true
+  }
+}
