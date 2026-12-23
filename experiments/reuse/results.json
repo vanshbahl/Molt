@@ -78,7 +78,7 @@
       "old_api_text_before": {
         "graphql_jwt/utils.py": 1
       },
-      "out_of_scope_breaks": 2,
+      "out_of_scope_breaks": 3,
       "repo_id": "graphql-jwt",
       "required_sites": 1,
       "required_sites_changed": 1,

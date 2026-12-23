@@ -2,7 +2,7 @@
 
 **Molt studies when reusable LLM-authored migration logic is worthwhile for breaking Python dependency upgrades.** It compares verified correctness, cost, and reliability against repository-local LLM patching, and measures the migration coverage lost by constraining the reusable logic.
 
-**Status (2026-12-23): tooling built, no experimental result.** The rule engine, verification harness, rule generation and repair, baselines, benchmark runner and report generator exist and are tested offline. The live model pilot, container runs, admitted benchmark and held-out evaluation have not happened. The [milestone table](DOCS/ROADMAP.md#milestone-gates) lists what each gate still needs. This repository contains a research design, [milestone roadmap](DOCS/ROADMAP.md), [related-work review](DOCS/RELATED_WORK.md), [plain-English glossary](DOCS/GLOSSARY.md), [M0 candidate scorecards](DOCS/CANDIDATES.md), and a first slice of a [dated experiment protocol](experiments/protocol.md). A small, developer-only [test console](console/) exists for visually inspecting these artifacts and future module output; it is not a product UI.
+**Status (2026-12-23): tooling built, no experimental result.** The rule engine, verification harness, rule generation and repair, baselines, benchmark runner and report generator exist and are tested offline. A small live model pilot and container runs on three development repositories are done; the admitted benchmark and held-out evaluation have not happened. The [milestone table](DOCS/ROADMAP.md#milestone-gates) lists what each gate still needs. This repository contains a research design, [milestone roadmap](DOCS/ROADMAP.md), [related-work review](DOCS/RELATED_WORK.md), [plain-English glossary](DOCS/GLOSSARY.md), [M0 candidate scorecards](DOCS/CANDIDATES.md), and a first slice of a [dated experiment protocol](experiments/protocol.md). A small, developer-only [test console](console/) exists for visually inspecting these artifacts and future module output; it is not a product UI.
 
 ## Research question
 
@@ -93,13 +93,15 @@ Pilot repair budgets include **1, 2, 3, and 5 total proposals**, counting the in
 - Numeric expansion, split, audit and stop policies, plus the direct-exemplar design. Every number is labelled empirical, policy or provisional.
 - A hardened pilot runner.
 
-The protocol is registered at v0.9.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
+The protocol is registered at v0.10.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
 
 The V1 repair cap of 3 is a **provisional** default. The M5 development sweep selects the real value by a registered rule.
 
 **Measured pilot (2026-12-23).** Claude Opus 5.6 at low effort wrote a valid PyJWT rule in 2 of 2 attempts, at about 7,700 tokens each. Both rules do the same as the hand-written one. This is one easy migration, not a success rate; the limits are in [protocol §12](experiments/protocol.md). Calls run through the Claude Code CLI on a Claude subscription, never an API key.
 
-**The next step** is running containers (M4), which needs a working Docker.
+**Container runs (2026-12-23).** Three real projects pass all their tests on old PyJWT and break on new PyJWT. Molt's rule fixes the renamed exceptions but **makes none of them pass by itself**, because each has other PyJWT 2 breaks the rule does not cover. With those finished by hand, all three pass ([protocol §21](experiments/protocol.md)).
+
+**The next step** is deciding whether to widen the PyJWT task to cover those breaks.
 
 [experiments/pilot_estimate.json](experiments/pilot_estimate.json) is the earlier projection, kept for comparison. Its input-token estimate was about half the measured value.
 
@@ -108,8 +110,8 @@ The V1 repair cap of 3 is a **provisional** default. The M5 development sweep se
 | Part | Where | Evidence so far |
 | --- | --- | --- |
 | Rule engine (M1) | [ENGINE.md](DOCS/ENGINE.md) | Full fixture matrix; a synthetic repository goes from failing to passing on PyJWT 2.10.1 |
-| Reuse on real code (M2) | [experiments/reuse/](experiments/reuse/) | One unchanged rule changed 7 of 7 labelled sites in 3 pinned repositories and left 5 security decisions to a human. **No test suite was run**, and two of the three have other PyJWT 2 breaks the rule does not cover |
-| Container verification (M4) | [VERIFICATION.md](DOCS/VERIFICATION.md) | Scripted Docker CLI only; never run live |
+| Reuse on real code (M2) | [experiments/reuse/](experiments/reuse/) | One unchanged rule changed 7 of 7 labelled sites in 3 pinned repositories and left 5 security decisions to a human. The rule alone makes none of their test suites pass; all three have other PyJWT 2 breaks |
+| Container verification (M4) | [VERIFICATION.md](DOCS/VERIFICATION.md) | Three real repositories, twice each in fresh containers: old passes, new fails, hand-completed patch passes ([results](experiments/verification/results.json)) |
 | Rule generation and repair (M3, M5) | [INFERENCE.md](DOCS/INFERENCE.md) | Two of two measured Claude rules valid; repair tested with fakes only |
 | Dataset, arms A–F, runner, report (M6–M9) | [BENCHMARK.md](DOCS/BENCHMARK.md) | Synthetic records only |
 

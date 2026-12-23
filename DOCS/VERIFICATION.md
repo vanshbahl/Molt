@@ -11,7 +11,7 @@ old = verify(manifest, "", "old")          # required first: the baseline for la
 record = verify(manifest, patch, "target")
 ```
 
-**Status: tooling only. M4 is not complete.** M4 needs three development repositories reproduced twice in fresh containers. The unit tests use a fake backend; they show how results are classified, not that any repository reproduces.
+**Status (2026-12-23): works on three real repositories; M4 is still open.** Each one passes on old PyJWT, fails on new PyJWT and passes with a hand-completed patch, twice, with identical outcomes ([protocol §21](../experiments/protocol.md)). M4 stays open because it asks for a successful *manual-rule* migration, and the rule alone makes none of them pass. Deliberate failures (timeouts, lost containers and similar) are still tested only with the fake backend.
 
 | Module | Responsibility |
 | --- | --- |

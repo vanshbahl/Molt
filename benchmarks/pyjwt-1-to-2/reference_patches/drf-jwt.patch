@@ -1,0 +1,73 @@
+diff --git a/src/rest_framework_jwt/authentication.py b/src/rest_framework_jwt/authentication.py
+index c1f84e3..c3d74ab 100644
+--- a/src/rest_framework_jwt/authentication.py
++++ b/src/rest_framework_jwt/authentication.py
+@@ -70,7 +70,7 @@ class JSONWebTokenAuthentication(BaseAuthentication):
+ 
+         try:
+             payload = self.jwt_decode_token(token)
+-        except jwt.ExpiredSignature:
++        except jwt.ExpiredSignatureError:
+             msg = _('Token has expired.')
+             raise exceptions.AuthenticationFailed(msg)
+         except jwt.DecodeError:
+diff --git a/src/rest_framework_jwt/blacklist/permissions.py b/src/rest_framework_jwt/blacklist/permissions.py
+index 420ffab..2586dcb 100644
+--- a/src/rest_framework_jwt/blacklist/permissions.py
++++ b/src/rest_framework_jwt/blacklist/permissions.py
+@@ -18,5 +18,5 @@ class IsNotBlacklisted(BasePermission):
+             return True
+ 
+         # The token should already be validated before we call this.
+-        payload = jwt.decode(token, None, False)
++        payload = jwt.decode(token, options={"verify_signature": False})
+         return not BlacklistedToken.is_blocked(token, payload)
+diff --git a/src/rest_framework_jwt/utils.py b/src/rest_framework_jwt/utils.py
+index 868bc69..4c09319 100644
+--- a/src/rest_framework_jwt/utils.py
++++ b/src/rest_framework_jwt/utils.py
+@@ -126,14 +126,15 @@ def jwt_encode_payload(payload):
+     elif isinstance(key,list):
+         key = key[0]
+ 
+-    return jwt.encode(payload, key, signing_algorithm, headers=headers, json_encoder=JSONEncoder).decode()
++    return jwt.encode(payload, key, signing_algorithm, headers=headers, json_encoder=JSONEncoder)
+ 
+ 
+ def jwt_decode_token(token):
+     """Decode JWT token claims."""
+ 
+     options = {
+-        'verify_exp': api_settings.JWT_VERIFY_EXPIRATION,
++        'verify_signature': api_settings.JWT_VERIFY,
++        'verify_exp': api_settings.JWT_VERIFY and api_settings.JWT_VERIFY_EXPIRATION,
+     }
+ 
+     algorithms = api_settings.JWT_ALGORITHM
+@@ -149,7 +150,7 @@ def jwt_decode_token(token):
+ 
+     keys = None
+     if alg_hdr.startswith("HS"):
+-        unverified_payload = jwt.decode(token, None, False)
++        unverified_payload = jwt.decode(token, options={"verify_signature": False})
+         keys = jwt_get_secret_key(unverified_payload)
+     else:
+         keys = api_settings.JWT_PUBLIC_KEY
+@@ -175,7 +176,7 @@ def jwt_decode_token(token):
+     for key in keys:
+         try:
+             return jwt.decode(
+-                token, key, api_settings.JWT_VERIFY, options=options,
++                token, key, options=options,
+                 leeway=api_settings.JWT_LEEWAY,
+                 audience=api_settings.JWT_AUDIENCE,
+                 issuer=api_settings.JWT_ISSUER, algorithms=[alg_hdr]
+@@ -205,7 +206,7 @@ def check_payload(token):
+ 
+     try:
+         payload = JSONWebTokenAuthentication.jwt_decode_token(token)
+-    except jwt.ExpiredSignature:
++    except jwt.ExpiredSignatureError:
+         msg = _('Token has expired.')
+         raise serializers.ValidationError(msg)
+     except jwt.DecodeError:

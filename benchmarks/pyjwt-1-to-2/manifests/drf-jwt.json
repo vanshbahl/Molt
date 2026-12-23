@@ -10,7 +10,7 @@
   "python": "3.9",
   "platform": "linux/arm64",
   "image": "python:3.9-slim-bookworm",
-  "image_digest": null,
+  "image_digest": "sha256:a02e9c5406c416c504d6c9a1a306ff4080c3173f1008d192f953bd20382a2d5c",
   "dependency": {
     "name": "PyJWT",
     "old_version": "1.7.1",
@@ -22,8 +22,8 @@
     "cffi==1.17.1",
     "coverage==7.6.1",
     "cryptography==3.4.8",
-    "django==3.1.14",
-    "djangorestframework==3.12.4",
+    "django==2.2.28",
+    "djangorestframework==3.10.3",
     "iniconfig==2.1.0",
     "mock==4.0.3",
     "packaging==26.2",
@@ -31,9 +31,9 @@
     "py==1.11.0",
     "pycparser==2.23",
     "pyjwt==1.7.1",
-    "pytest==6.2.5",
     "pytest-cov==4.0.0",
     "pytest-django==4.5.2",
+    "pytest==6.2.5",
     "pytz==2026.6",
     "sqlparse==0.5.5",
     "toml==0.10.2",
@@ -46,8 +46,8 @@
     "cffi==1.17.1",
     "coverage==7.6.1",
     "cryptography==3.4.8",
-    "django==3.1.14",
-    "djangorestframework==3.12.4",
+    "django==2.2.28",
+    "djangorestframework==3.10.3",
     "iniconfig==2.1.0",
     "mock==4.0.3",
     "packaging==26.2",
@@ -55,9 +55,9 @@
     "py==1.11.0",
     "pycparser==2.23",
     "pyjwt==2.10.1",
-    "pytest==6.2.5",
     "pytest-cov==4.0.0",
     "pytest-django==4.5.2",
+    "pytest==6.2.5",
     "pytz==2026.6",
     "sqlparse==0.5.5",
     "toml==0.10.2",
@@ -67,7 +67,7 @@
   "setup_commands": [],
   "test_command": [
     "env",
-    "PYTHONPATH=src:tests",
+    "PYTHONPATH=src:demo",
     "python",
     "-m",
     "pytest",
@@ -95,5 +95,5 @@
     "tox.ini",
     "requirements*"
   ],
-  "notes": "Assigned to development because it was studied during rule design. Requirements resolved on 2026-12-23; the old/target baselines have NOT been executed (no container runtime available). Same family as jpadilla/django-rest-framework-jwt (fork lineage)."
+  "notes": "Assigned to development because it was studied during rule design. First container run 2026-12-23. Setup corrected from the old-version failure only: tests need demo/ on the path, as in the project's tox.ini, and django.utils.six, removed in Django 3.0, so Django 2.2 with DRF 3.10 from the same tox.ini is used. Same family as jpadilla/django-rest-framework-jwt (fork lineage)."
 }

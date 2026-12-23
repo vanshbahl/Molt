@@ -1,6 +1,6 @@
 # Molt experiment protocol
 
-**Version 0.9.0 — dated 2026-12-23.** 0.9.0 records the measured Claude pilot (§12) and closes M0 (§19); it changes no rule. 0.8.0 changes the pinned model and provider to Claude Opus 5.6 (§10) before any of its output was observed. 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
+**Version 0.10.0 — dated 2026-12-23.** 0.10.0 records the first container runs (§21); it changes no rule or threshold. 0.9.0 records the measured Claude pilot (§12) and closes M0 (§19); it changes no rule. 0.8.0 changes the pinned model and provider to Claude Opus 5.6 (§10) before any of its output was observed. 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
 
 - replaces the non-executable v1 rule schema with `molt.rule.v2`;
 - relabels the V1 repair cap as a **provisional policy default**, not an empirically selected value;
@@ -423,6 +423,27 @@ Limits of this evidence:
 
 ---
 
+## 21. Container evidence recorded at 0.10.0 (2026-12-23)
+
+The three development repositories' own test suites were run in the harness on old PyJWT, new PyJWT, and new PyJWT with a patch, twice each in fresh containers. Both rounds agreed. [Results](verification/results.json), reproduced by [run_containers.py](verification/run_containers.py). This updates the "no test suite" and "no container run" statements in §20.
+
+| Repository | Old PyJWT | New, unmodified | New + rule alone | New + reference patch |
+| --- | --- | --- | --- | --- |
+| `drf-jwt` | 84 / 84 | 12 / 84 | 19 / 84 | 84 / 84 |
+| `graphql-jwt` | 113 / 113 | 17 / 113 | 17 / 113 | 113 / 113 |
+| `social-core` | 441 / 441 | 435 / 441 | 438 / 441 | 441 / 441 |
+
+- **The rule alone makes no repository pass.** Every old-name error disappears, and the remaining failures are PyJWT breaks outside the bounded task: `encode()` returning `str`, and `decode()` without `algorithms`.
+- The rule's rename is needed in `graphql-jwt` too, although its count does not move: the reference patch without the rename fails 5 tests (separate check, not in the results file).
+- **Reference patches** are the rule's output completed by hand, by the same AI reviewer who wrote the labels and with the test results visible. They show a passing migration exists. They are not Molt output and count for no arm.
+- **A missed label.** PyJWT 1.x `encode()` converted datetime claims in the caller's dict; 2.10.1 works on a copy. `graphql-jwt` relied on that. The labels missed it and the containers exposed it; it is now labelled as found afterwards.
+- **Setup corrections.** The first manifests failed on *old* PyJWT for reasons unrelated to it. Corrected from those failures: `drf-jwt` path, Django 2.2 and DRF 3.10; `graphql-jwt` graphql-core 3.1.7 and graphql-relay 3.1.5; `social-core` Python 3.8 and its SAML packages. Base images are now pinned by digest.
+- **Deviation.** `social-core` targets PyJWT 2.9.0, not 2.10.1, because 2.10 needs Python 3.9 and the project's code needs 3.8.
+- Passing tests are not full correctness: two known breaks have no test ([list](../benchmarks/pyjwt-1-to-2/reference_patches/README.md)).
+- The repositories remain development-only and **not admitted**.
+
+---
+
 ## Amendment log
 
 - **0.1.0 (2026-09-05):** Initial registration: candidate research, three feasibility probes, pilot selection and bounded scoping, tie-break/expansion ordering, unresolved-items list.
@@ -448,3 +469,4 @@ Limits of this evidence:
   - The Gemini replicate stays on record under its own model name and is not pooled.
   - The $0 constraint, evidence packet, prompts, replicate count and all other rules are unchanged.
 - **0.9.0 (2026-12-23):** Recorded the measured Claude pilot: 2 of 2 replicates valid (§12). Replaced the initial-proposal projection with measured tokens (§8) and closed M0 (§19). No rule, threshold, prompt, model or budget changed.
+- **0.10.0 (2026-12-23):** Recorded the first container runs, the setup corrections they needed, one missed label and the `social-core` target deviation (§21). No rule, threshold, prompt, model or budget changed.

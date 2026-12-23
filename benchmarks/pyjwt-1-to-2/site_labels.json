@@ -27,7 +27,8 @@
       "human_decision": [],
       "out_of_scope_breaks": [
         {"file": "graphql_jwt/utils.py", "line": 38, "why": "jwt.encode() returns str in 2.x; .decode('utf-8') on it fails"},
-        {"file": "graphql_jwt/utils.py", "line": 46, "why": "third positional argument was verify in 1.x and is algorithms in 2.x; algorithms= is also passed"}
+        {"file": "graphql_jwt/utils.py", "line": 46, "why": "third positional argument was verify in 1.x and is algorithms in 2.x; algorithms= is also passed"},
+        {"file": "graphql_jwt/utils.py", "line": 22, "why": "encode() in 1.x replaced datetime claims in the caller's dict with integers; 2.10.1 encodes a copy, so exp stays a datetime and later JSON output fails (added after the 2026-12-23 container run, which exposed it)"}
       ]
     },
     "social-core": {
