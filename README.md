@@ -114,7 +114,7 @@ The V1 repair cap of 3 is a **provisional** default. The M5 development sweep se
 | Reuse on real code (M2) | [experiments/reuse/](experiments/reuse/) | One unchanged rule changed 7 of 7 labelled sites in 3 pinned repositories and left 5 security decisions to a human. That bounded rule alone makes none of their test suites pass |
 | Container verification (M4) | [VERIFICATION.md](DOCS/VERIFICATION.md) | Four real repositories, twice each in fresh containers: old passes, new fails, reference patch passes ([results](experiments/verification/results.json)). 17 deliberate failures classified as expected ([drills](experiments/verification/drills.json)) |
 | Rule generation and repair (M3, M5) | [INFERENCE.md](DOCS/INFERENCE.md) | Two of two measured Claude rules valid; repair tested with fakes only |
-| Dataset, arms A–F, runner, report (M6–M9) | [BENCHMARK.md](DOCS/BENCHMARK.md) | Synthetic records only |
+| Dataset, arms A–F, runner, report (M6–M9) | [BENCHMARK.md](DOCS/BENCHMARK.md) | Synthetic records, plus a [runner smoke test](experiments/smoke/README.md) on the development repositories |
 
 ## Quickstart (local, zero cost)
 

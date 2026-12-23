@@ -449,7 +449,7 @@ Pyright starts as a verifier. Its documented JSON output contains diagnostics, n
 | M4 — Verification reproducible | **Partial** | Three repositories pass twice with the wide rule alone, one of them picked because it was expected to; a fourth passes 104 of 113 tests ([protocol §22](../experiments/protocol.md)). The [live failure drills](../experiments/verification/drills.json) are done. Needs a person to confirm the [failure causes](../experiments/verification/failure_causes.md). |
 | M5 — Repair policy resolved | **Ready, needs a decision** | Safety fixtures are frozen and the loop ran against the container harness with hand-written rules. No repair prompt has been sent to a model. The registered success rule cannot separate budgets on PyJWT and [needs a decision](../experiments/repair/README.md). |
 | M6 — Dataset frozen | **Tooling only** | No repository is admitted ([BENCHMARK.md](BENCHMARK.md)). |
-| M7 — Baselines ready | **Tooling only** | Arms A–F exist but have not run on development repositories in the harness. |
+| M7 — Baselines ready | **Tooling only** | Arms C, E and F [ran on the development repositories](../experiments/smoke/README.md) in the harness. A and B cannot use the Claude client yet, and D needs a repaired rule. |
 | M8 — Held-out run | **Not started** | Needs M5–M7. |
 | M9 — Results | **Tooling only** | The report generator works; there are no results to report. |
 

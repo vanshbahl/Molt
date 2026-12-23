@@ -1,0 +1,216 @@
+{
+ "schema": "molt.arm_smoke.v1",
+ "task": "bounded",
+ "partition": "development",
+ "note": "A test of the runner, not a comparison of methods. Arms A, B and D were not run.",
+ "runs": [
+  {
+   "repo_id": "drf-jwt",
+   "arm": "C",
+   "replicate": 1,
+   "terminal_status": "verification_failed",
+   "sites": {
+    "abstained": 3,
+    "changed": 2,
+    "matched": 5
+   },
+   "patch_sha256": "362ecfd38b19cf4823d757fcba546cf293c23f8416d4701de578849d48aa0390",
+   "passed": 19,
+   "collected": 84
+  },
+  {
+   "repo_id": "drf-jwt",
+   "arm": "C",
+   "replicate": 2,
+   "terminal_status": "verification_failed",
+   "sites": {
+    "abstained": 3,
+    "changed": 2,
+    "matched": 5
+   },
+   "patch_sha256": "362ecfd38b19cf4823d757fcba546cf293c23f8416d4701de578849d48aa0390",
+   "passed": 19,
+   "collected": 84
+  },
+  {
+   "repo_id": "drf-jwt",
+   "arm": "E",
+   "replicate": 1,
+   "terminal_status": "verification_failed",
+   "sites": {
+    "abstained": 0,
+    "changed": 2,
+    "matched": 2
+   },
+   "patch_sha256": "79fd2df7b3978c8f481c7ce2135cd656562649dba7e2ab43602f5da936f28e34",
+   "passed": 19,
+   "collected": 84
+  },
+  {
+   "repo_id": "drf-jwt",
+   "arm": "F",
+   "replicate": 1,
+   "terminal_status": "not_available",
+   "sites": null,
+   "patch_sha256": null,
+   "passed": null,
+   "collected": null
+  },
+  {
+   "repo_id": "graphql-jwt",
+   "arm": "C",
+   "replicate": 1,
+   "terminal_status": "verification_failed",
+   "sites": {
+    "abstained": 0,
+    "changed": 1,
+    "matched": 1
+   },
+   "patch_sha256": "c0826326d011096c80a05a77f136f9768dfe1f1ed665b1344336fe6b4bef8d08",
+   "passed": 17,
+   "collected": 113
+  },
+  {
+   "repo_id": "graphql-jwt",
+   "arm": "C",
+   "replicate": 2,
+   "terminal_status": "verification_failed",
+   "sites": {
+    "abstained": 0,
+    "changed": 1,
+    "matched": 1
+   },
+   "patch_sha256": "c0826326d011096c80a05a77f136f9768dfe1f1ed665b1344336fe6b4bef8d08",
+   "passed": 17,
+   "collected": 113
+  },
+  {
+   "repo_id": "graphql-jwt",
+   "arm": "E",
+   "replicate": 1,
+   "terminal_status": "verification_failed",
+   "sites": {
+    "abstained": 0,
+    "changed": 1,
+    "matched": 1
+   },
+   "patch_sha256": "1bb4487c569aa266ba90008217dde4b867d3bf072e59f38d9ecde2bfb4dd2ef3",
+   "passed": 17,
+   "collected": 113
+  },
+  {
+   "repo_id": "graphql-jwt",
+   "arm": "F",
+   "replicate": 1,
+   "terminal_status": "not_available",
+   "sites": null,
+   "patch_sha256": null,
+   "passed": null,
+   "collected": null
+  },
+  {
+   "repo_id": "pyapns2",
+   "arm": "C",
+   "replicate": 1,
+   "terminal_status": "abstained",
+   "sites": {
+    "abstained": 0,
+    "changed": 0,
+    "matched": 0
+   },
+   "patch_sha256": null,
+   "passed": null,
+   "collected": null
+  },
+  {
+   "repo_id": "pyapns2",
+   "arm": "C",
+   "replicate": 2,
+   "terminal_status": "abstained",
+   "sites": {
+    "abstained": 0,
+    "changed": 0,
+    "matched": 0
+   },
+   "patch_sha256": null,
+   "passed": null,
+   "collected": null
+  },
+  {
+   "repo_id": "pyapns2",
+   "arm": "E",
+   "replicate": 1,
+   "terminal_status": "abstained",
+   "sites": {
+    "abstained": 0,
+    "changed": 0,
+    "matched": 0
+   },
+   "patch_sha256": null,
+   "passed": null,
+   "collected": null
+  },
+  {
+   "repo_id": "pyapns2",
+   "arm": "F",
+   "replicate": 1,
+   "terminal_status": "not_available",
+   "sites": null,
+   "patch_sha256": null,
+   "passed": null,
+   "collected": null
+  },
+  {
+   "repo_id": "social-core",
+   "arm": "C",
+   "replicate": 1,
+   "terminal_status": "verification_failed",
+   "sites": {
+    "abstained": 2,
+    "changed": 4,
+    "matched": 6
+   },
+   "patch_sha256": "7106d5235fb2b913c64afadaaf45e0dba000ea6b8d80ea04f4dae0c3fb5d94e6",
+   "passed": 438,
+   "collected": 441
+  },
+  {
+   "repo_id": "social-core",
+   "arm": "C",
+   "replicate": 2,
+   "terminal_status": "verification_failed",
+   "sites": {
+    "abstained": 2,
+    "changed": 4,
+    "matched": 6
+   },
+   "patch_sha256": "7106d5235fb2b913c64afadaaf45e0dba000ea6b8d80ea04f4dae0c3fb5d94e6",
+   "passed": 438,
+   "collected": 441
+  },
+  {
+   "repo_id": "social-core",
+   "arm": "E",
+   "replicate": 1,
+   "terminal_status": "verification_failed",
+   "sites": {
+    "abstained": 0,
+    "changed": 8,
+    "matched": 8
+   },
+   "patch_sha256": "0d240c333af019c1e5cb5410f8b6b7cb99bc47ec72c2bebc94fdd0f38433fb90",
+   "passed": 438,
+   "collected": 441
+  },
+  {
+   "repo_id": "social-core",
+   "arm": "F",
+   "replicate": 1,
+   "terminal_status": "not_available",
+   "sites": null,
+   "patch_sha256": null,
+   "passed": null,
+   "collected": null
+  }
+ ]
+}

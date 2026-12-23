@@ -1,0 +1,29 @@
+{
+  "schema": "molt.benchmark_config.v1",
+  "run_seed": 20260924,
+  "arms": {
+    "C": {
+      "replicates": 2,
+      "rules": {
+        "pyjwt-1-to-2": {
+          "1": "experiments/smoke/claude_rule_1.json",
+          "2": "experiments/smoke/claude_rule_2.json"
+        }
+      }
+    },
+    "E": {
+      "replicates": 1,
+      "patterns": {
+        "pyjwt-1-to-2": "src/molt/baselines/data/pyjwt-1-to-2.regex.json"
+      }
+    },
+    "F": {
+      "replicates": 1,
+      "experts": {
+        "pyjwt-1-to-2": "src/molt/baselines/data/pyjwt-1-to-2.expert.json"
+      }
+    }
+  },
+  "model_config": null,
+  "price_schedule": null
+}

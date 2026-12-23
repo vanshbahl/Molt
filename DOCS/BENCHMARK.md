@@ -2,7 +2,7 @@
 
 This tooling covers ROADMAP Phases 6 to 9: dataset freeze, comparison arms, held-out evaluation and the report. The rules come from [protocol.md](../experiments/protocol.md) sections 1, 5, 6, 15, 16 and 18.
 
-**No benchmark has been run.** There is no admitted dataset, no dataset or method freeze, and no measured result. All records in the tests are synthetic and say so.
+**No benchmark has been run.** There is no admitted dataset, no dataset or method freeze, and no measured result. All records in the tests are synthetic and say so. A [smoke test](../experiments/smoke/README.md) ran arms C, E and F on the development repositories; it checks the runner and compares nothing.
 
 ## Workflow
 
