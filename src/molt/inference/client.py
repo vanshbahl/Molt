@@ -378,7 +378,7 @@ class ReplayClient:
                           check_prompt: bool = True) -> "ReplayClient":
         """Replay replicates of one experiments/measured_runs/*.json file, failures included.
 
-        The response is re-extracted from the retained raw body and must equal the
+        The response is read again from the retained raw data and must equal the
         recorded text. With ``check_prompt`` the first request must have the same
         system prompt and user content as the recording.
         """
@@ -389,6 +389,12 @@ class ReplayClient:
             if wanted is not None and rep["replicate"] not in wanted:
                 continue
             origin = {"file": Path(path).name, "run_id": run["run_id"], "replicate": rep["replicate"]}
+            if rep.get("raw_path"):  # run_claude_pilot.py keeps each client result in its own file
+                saved = json.loads((Path(path).parent / rep["raw_path"]).read_text(encoding="utf-8"))["response"]
+                if saved["text"] != rep["response_text"]:
+                    raise ReplayError(f"{path}: replicate {rep['replicate']} text differs from its raw response")
+                results.append({**saved, "source": REPLAY_MEASURED, "replayed_from": origin})
+                continue
             if rep["request_status"] == "ok":
                 info = extract_response(rep["raw_response"])
                 if info["text"] != rep["response_text"]:
@@ -399,9 +405,12 @@ class ReplayClient:
                 results.append(_result(source=REPLAY_MEASURED, attempts=rep["attempts"], error=rep["error"],
                                        permanent_error=rep["request_status"] == "permanent_error",
                                        replayed_from=origin))
+        prompt = dict(run["prompt"])
+        if "turn_sha256" in prompt:
+            prompt["user_content_sha256"], = prompt["turn_sha256"]  # pilots send one user turn
         return cls(results, source=REPLAY_MEASURED, model_requested=run["model_requested"],
-                   recorded_prompt=run["prompt"] if check_prompt else None,
-                   generation_config=run.get("request_parameters"))
+                   recorded_prompt=prompt if check_prompt else None,
+                   generation_config=run.get("request_parameters") or run.get("generation_config"))
 
     def _check_prompt(self, system: str, turns: list) -> None:
         if self._recorded_prompt is None:

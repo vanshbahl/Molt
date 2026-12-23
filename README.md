@@ -83,7 +83,7 @@ M0 must register an expansion rule using repository supply, admission effort, bu
 
 Pilot repair budgets include **1, 2, 3, and 5 total proposals**, counting the initial proposal. Choose and freeze the V1 limit using development evidence only. Final migrations, repository counts/SHAs, model, exemplar, numeric budgets, and optional ablations remain unresolved.
 
-**M0 status (2026-09-24): open, blocked on one external item.** The checklist with evidence is [protocol.md §19](experiments/protocol.md#19-m0-definition-of-done-status-2026-09-24). What is done:
+**M0 status: closed on 2026-12-23.** The checklist with evidence is [protocol.md §19](experiments/protocol.md#19-m0-definition-of-done-status-2026-09-24). What is done:
 
 - Eight candidate scorecards ([DOCS/CANDIDATES.md](DOCS/CANDIDATES.md)).
 - A registered three-migration pilot: PyJWT anchor, SQLAlchemy Tier 2, Pydantic ambiguity/DSL ceiling.
@@ -93,21 +93,15 @@ Pilot repair budgets include **1, 2, 3, and 5 total proposals**, counting the in
 - Numeric expansion, split, audit and stop policies, plus the direct-exemplar design. Every number is labelled empirical, policy or provisional.
 - A hardened pilot runner.
 
-The protocol is registered at v0.8.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
+The protocol is registered at v0.9.0 with a SHA-256 hash ([experiments/protocol.hash](experiments/protocol.hash)).
 
 The V1 repair cap of 3 is a **provisional** default. The M5 development sweep selects the real value by a registered rule.
 
-**The next step** is the measured PyJWT generation pilot on Claude Opus 5.6 (`claude-opus-5-6`, low effort), which replaced Gemini in protocol v0.8.0. It runs through the Claude Code CLI on a Claude subscription, not an API key. It needs Claude Code 2.1.354 or later, a sign-in with `claude auth login`, and usage credits turned off so that it cannot cost money:
+**Measured pilot (2026-12-23).** Claude Opus 5.6 at low effort wrote a valid PyJWT rule in 2 of 2 attempts, at about 7,700 tokens each. Both rules do the same as the hand-written one. This is one easy migration, not a success rate; the limits are in [protocol §12](experiments/protocol.md). Calls run through the Claude Code CLI on a Claude subscription, never an API key.
 
-```bash
-.venv/bin/python experiments/run_claude_pilot.py --check
-```
+**The next step** is running containers (M4), which needs a working Docker.
 
-```bash
-.venv/bin/python experiments/run_claude_pilot.py --confirm-usage-credits-off
-```
-
-The cost figures in [experiments/pilot_estimate.json](experiments/pilot_estimate.json) are projections until that run exists.
+[experiments/pilot_estimate.json](experiments/pilot_estimate.json) is the earlier projection, kept for comparison. Its input-token estimate was about half the measured value.
 
 **What exists beyond M0**
 
@@ -116,7 +110,7 @@ The cost figures in [experiments/pilot_estimate.json](experiments/pilot_estimate
 | Rule engine (M1) | [ENGINE.md](DOCS/ENGINE.md) | Full fixture matrix; a synthetic repository goes from failing to passing on PyJWT 2.10.1 |
 | Reuse on real code (M2) | [experiments/reuse/](experiments/reuse/) | One unchanged rule changed 7 of 7 labelled sites in 3 pinned repositories and left 5 security decisions to a human. **No test suite was run**, and two of the three have other PyJWT 2 breaks the rule does not cover |
 | Container verification (M4) | [VERIFICATION.md](DOCS/VERIFICATION.md) | Scripted Docker CLI only; never run live |
-| Rule generation and repair (M3, M5) | [INFERENCE.md](DOCS/INFERENCE.md) | One real recorded response replayed; repair tested with fakes only |
+| Rule generation and repair (M3, M5) | [INFERENCE.md](DOCS/INFERENCE.md) | Two of two measured Claude rules valid; repair tested with fakes only |
 | Dataset, arms A–F, runner, report (M6–M9) | [BENCHMARK.md](DOCS/BENCHMARK.md) | Synthetic records only |
 
 ## Quickstart (local, zero cost)

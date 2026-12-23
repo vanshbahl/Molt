@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from molt.inference import claude_code as cc
-from molt.inference.client import ClientBlocked, load_model_config
+from molt.inference.client import REPLAY_MEASURED, ClientBlocked, ReplayClient, ReplayError, load_model_config
 from molt.inference.generate import propose
 from molt.inference.usage import UsageLedger
 
@@ -230,3 +230,18 @@ def test_pilot_without_confirmation_or_with_check_calls_no_model(gate_open, pilo
 def test_config_pins_opus_at_low_effort():
     assert CONFIG["model_id"] == MODEL and CONFIG["request_parameters"]["effort"] == "low"
     assert CONFIG["generation_replicates_pyjwt_pilot"] == 2
+
+
+def test_the_measured_claude_run_replays_without_a_call(pilot):
+    path, = (ROOT / "experiments" / "measured_runs").glob("pyjwt_claude_pilot_*.json")
+    run = json.loads(path.read_text(encoding="utf-8"))
+    client = ReplayClient.from_measured_run(path)
+    packet = pilot.load_markdown_packet(ROOT / "experiments" / "pilot_evidence_packet.md", ROOT / "experiments" / "rule_schema.json",
+                                        migration_id="pyjwt-1-to-2")
+    with pytest.raises(ReplayError, match="different prompt"):
+        client.generate("other", TURNS, purpose="t")
+    for rep in run["replicates"]:
+        proposal = propose(client, pilot.SYSTEM_PROMPT, pilot.initial_turns(packet), purpose="replay")
+        assert proposal.valid and proposal.rule_sha256 == rep["rule_sha256"] and proposal.source == REPLAY_MEASURED
+        assert proposal.model_version == client.model_requested == MODEL
+    assert client.generation_config["effort"] == "low"

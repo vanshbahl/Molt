@@ -1,0 +1,262 @@
+{
+  "status": "measured, actual model responses",
+  "run_id": "20261223T095855Z-6e15f1",
+  "started_at": "2026-12-23T09:58:55.615801+00:00",
+  "finished_at": "2026-12-23T09:59:09.736792+00:00",
+  "provider": "Anthropic Claude through the Claude Code CLI (claude.ai subscription)",
+  "model_requested": "claude-opus-5-6",
+  "generation_config": {
+    "effort": "low",
+    "max_output_tokens": 8192,
+    "cli_version": "2.1.357"
+  },
+  "scope": "initial proposals only (Arm C); repair sweep not executed (M5)",
+  "usage_credits_off_asserted_by_operator": true,
+  "prompt": {
+    "prompt_version": "0.1.0",
+    "system_prompt_sha256": "bbe626ac8c78ca948c972f29c949987844a4f630f51c2daf777a916b633cefe5",
+    "turn_sha256": [
+      "e4fbc85848cc6a9369770de4cbef8ee83ac88ec9a91038bbee67b99a78bf2bbf"
+    ],
+    "prompt_sha256": "c607c670189cfcbad2519c0ab70215b162955638e55d5c88b73041e75266ec31",
+    "prompt_chars": 15695
+  },
+  "evidence": {
+    "body_sha256": "cc96865424cbef673fae863ee8d37ecfdc7da1c55e863ff35552674fe6397bb2",
+    "schema_sha256": "88dd75d3d331b7f41be595322de06ffb7a33ddd6ae8ee618477eea0a05c86034",
+    "stable_prefix_sha256": "e4fbc85848cc6a9369770de4cbef8ee83ac88ec9a91038bbee67b99a78bf2bbf",
+    "examples_sha256": null,
+    "user_content_sha256": "e4fbc85848cc6a9369770de4cbef8ee83ac88ec9a91038bbee67b99a78bf2bbf"
+  },
+  "replicates_requested": 2,
+  "stopped_early": null,
+  "replicates": [
+    {
+      "schema": "molt.proposal.v1",
+      "proposal_id": "20261223T095855Z-06a7a65d",
+      "started_at": "2026-12-23T09:58:55.616481+00:00",
+      "purpose": "pilot-initial-proposal",
+      "context": {
+        "run_id": "20261223T095855Z-6e15f1",
+        "replicate": 1,
+        "partition": "development"
+      },
+      "outcome": "valid",
+      "rule": {
+        "schema_version": "molt.rule.v2",
+        "bundle_id": "pyjwt-1-to-2-bounded",
+        "bundle_version": "0.1.0",
+        "applies_to": {
+          "library": "PyJWT",
+          "import_module": "jwt",
+          "old_version_range": ">=1.5,<2.0",
+          "new_version_range": ">=2.0,<3.0"
+        },
+        "operations": [
+          {
+            "op": "rename_symbol",
+            "id": "rename-expired-signature",
+            "qualified_old_name": "jwt.ExpiredSignature",
+            "qualified_new_name": "jwt.ExpiredSignatureError",
+            "description": "The compatibility alias jwt.ExpiredSignature was removed in PyJWT 2.x."
+          },
+          {
+            "op": "rename_symbol",
+            "id": "rename-invalid-audience",
+            "qualified_old_name": "jwt.InvalidAudience",
+            "qualified_new_name": "jwt.InvalidAudienceError",
+            "description": "The compatibility alias jwt.InvalidAudience was removed in PyJWT 2.x."
+          },
+          {
+            "op": "rename_symbol",
+            "id": "rename-invalid-issuer",
+            "qualified_old_name": "jwt.InvalidIssuer",
+            "qualified_new_name": "jwt.InvalidIssuerError",
+            "description": "The compatibility alias jwt.InvalidIssuer was removed in PyJWT 2.x."
+          },
+          {
+            "op": "replace_call",
+            "id": "move-verify-expiration-into-options",
+            "target_call": "jwt.decode",
+            "trigger_keyword": "verify_expiration",
+            "argument_edits": [
+              {
+                "kind": "move_keyword_into_dict",
+                "keyword": "verify_expiration",
+                "dict_keyword": "options",
+                "dict_key": "verify_exp",
+                "when_dict_exists": "merge"
+              }
+            ],
+            "description": "The flat verify_expiration keyword is ignored in PyJWT 2.x; move its value into options under verify_exp, merging with any existing options dict."
+          },
+          {
+            "op": "abstain",
+            "id": "abstain-decode-missing-algorithms",
+            "target_call": "jwt.decode",
+            "when_keyword_absent": "algorithms",
+            "reason": "PyJWT 2.x requires algorithms= when verifying signatures. Choosing the permitted algorithms is a security decision that needs human review and is out of scope for this bundle."
+          }
+        ]
+      },
+      "rule_sha256": "738c2f46d951220afcb461e4ae96f52c17b244ec944d37bb61846b11fb33ded7",
+      "issues": [],
+      "codes": [],
+      "fence_stripped": false,
+      "response_text": "{\n  \"schema_version\": \"molt.rule.v2\",\n  \"bundle_id\": \"pyjwt-1-to-2-bounded\",\n  \"bundle_version\": \"0.1.0\",\n  \"applies_to\": {\n    \"library\": \"PyJWT\",\n    \"import_module\": \"jwt\",\n    \"old_version_range\": \">=1.5,<2.0\",\n    \"new_version_range\": \">=2.0,<3.0\"\n  },\n  \"operations\": [\n    {\n      \"op\": \"rename_symbol\",\n      \"id\": \"rename-expired-signature\",\n      \"qualified_old_name\": \"jwt.ExpiredSignature\",\n      \"qualified_new_name\": \"jwt.ExpiredSignatureError\",\n      \"description\": \"The compatibility alias jwt.ExpiredSignature was removed in PyJWT 2.x.\"\n    },\n    {\n      \"op\": \"rename_symbol\",\n      \"id\": \"rename-invalid-audience\",\n      \"qualified_old_name\": \"jwt.InvalidAudience\",\n      \"qualified_new_name\": \"jwt.InvalidAudienceError\",\n      \"description\": \"The compatibility alias jwt.InvalidAudience was removed in PyJWT 2.x.\"\n    },\n    {\n      \"op\": \"rename_symbol\",\n      \"id\": \"rename-invalid-issuer\",\n      \"qualified_old_name\": \"jwt.InvalidIssuer\",\n      \"qualified_new_name\": \"jwt.InvalidIssuerError\",\n      \"description\": \"The compatibility alias jwt.InvalidIssuer was removed in PyJWT 2.x.\"\n    },\n    {\n      \"op\": \"replace_call\",\n      \"id\": \"move-verify-expiration-into-options\",\n      \"target_call\": \"jwt.decode\",\n      \"trigger_keyword\": \"verify_expiration\",\n      \"argument_edits\": [\n        {\n          \"kind\": \"move_keyword_into_dict\",\n          \"keyword\": \"verify_expiration\",\n          \"dict_keyword\": \"options\",\n          \"dict_key\": \"verify_exp\",\n          \"when_dict_exists\": \"merge\"\n        }\n      ],\n      \"description\": \"The flat verify_expiration keyword is ignored in PyJWT 2.x; move its value into options under verify_exp, merging with any existing options dict.\"\n    },\n    {\n      \"op\": \"abstain\",\n      \"id\": \"abstain-decode-missing-algorithms\",\n      \"target_call\": \"jwt.decode\",\n      \"when_keyword_absent\": \"algorithms\",\n      \"reason\": \"PyJWT 2.x requires algorithms= when verifying signatures. Choosing the permitted algorithms is a security decision that needs human review and is out of scope for this bundle.\"\n    }\n  ]\n}",
+      "response_sha256": "1c09b031419c05e0f1c10b7fefce88eb499257412899b3e6455450374dc651d6",
+      "finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 6841,
+        "cached_prompt_tokens": 0,
+        "output_tokens": 884,
+        "thinking_tokens": 0,
+        "total_tokens": 7725
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "http_status": 200,
+          "latency_ms": 7114.82,
+          "error": null
+        }
+      ],
+      "latency_ms": 7114.82,
+      "model_requested": "claude-opus-5-6",
+      "model_version": "claude-opus-5-6",
+      "source": "live_api",
+      "error": null,
+      "permanent_error": false,
+      "prompt": {
+        "prompt_version": "0.1.0",
+        "system_prompt_sha256": "bbe626ac8c78ca948c972f29c949987844a4f630f51c2daf777a916b633cefe5",
+        "turn_sha256": [
+          "e4fbc85848cc6a9369770de4cbef8ee83ac88ec9a91038bbee67b99a78bf2bbf"
+        ],
+        "prompt_sha256": "c607c670189cfcbad2519c0ab70215b162955638e55d5c88b73041e75266ec31",
+        "prompt_chars": 15695
+      },
+      "raw_path": "claude_20261223T095855Z-6e15f1/raw/response_20261223T095855Z-06a7a65d.json",
+      "replicate": 1
+    },
+    {
+      "schema": "molt.proposal.v1",
+      "proposal_id": "20261223T095902Z-c8634d3e",
+      "started_at": "2026-12-23T09:59:02.853140+00:00",
+      "purpose": "pilot-initial-proposal",
+      "context": {
+        "run_id": "20261223T095855Z-6e15f1",
+        "replicate": 2,
+        "partition": "development"
+      },
+      "outcome": "valid",
+      "rule": {
+        "schema_version": "molt.rule.v2",
+        "bundle_id": "pyjwt-1-to-2-bounded",
+        "bundle_version": "0.1.0",
+        "applies_to": {
+          "library": "PyJWT",
+          "import_module": "jwt",
+          "old_version_range": ">=1.5,<2.0",
+          "new_version_range": ">=2.0,<3.0"
+        },
+        "operations": [
+          {
+            "op": "rename_symbol",
+            "id": "rename-expired-signature",
+            "qualified_old_name": "jwt.ExpiredSignature",
+            "qualified_new_name": "jwt.ExpiredSignatureError",
+            "description": "The ExpiredSignature alias was removed in PyJWT 2.x."
+          },
+          {
+            "op": "rename_symbol",
+            "id": "rename-invalid-audience",
+            "qualified_old_name": "jwt.InvalidAudience",
+            "qualified_new_name": "jwt.InvalidAudienceError",
+            "description": "The InvalidAudience alias was removed in PyJWT 2.x."
+          },
+          {
+            "op": "rename_symbol",
+            "id": "rename-invalid-issuer",
+            "qualified_old_name": "jwt.InvalidIssuer",
+            "qualified_new_name": "jwt.InvalidIssuerError",
+            "description": "The InvalidIssuer alias was removed in PyJWT 2.x."
+          },
+          {
+            "op": "replace_call",
+            "id": "move-verify-expiration-into-options",
+            "target_call": "jwt.decode",
+            "trigger_keyword": "verify_expiration",
+            "argument_edits": [
+              {
+                "kind": "move_keyword_into_dict",
+                "keyword": "verify_expiration",
+                "dict_keyword": "options",
+                "dict_key": "verify_exp",
+                "when_dict_exists": "merge"
+              }
+            ],
+            "description": "The flat verify_expiration keyword is ignored in PyJWT 2.x; move its value to options verify_exp, merging into any existing options dict."
+          },
+          {
+            "op": "abstain",
+            "id": "abstain-decode-missing-algorithms",
+            "target_call": "jwt.decode",
+            "when_keyword_absent": "algorithms",
+            "reason": "Choosing the algorithms argument for jwt.decode is a security decision that is out of scope for this bundle and requires human review."
+          }
+        ]
+      },
+      "rule_sha256": "1e1a81bdd672299214bb2cbece6def4da0da8531ae3b614335b44ffeb743235b",
+      "issues": [],
+      "codes": [],
+      "fence_stripped": false,
+      "response_text": "{\n  \"schema_version\": \"molt.rule.v2\",\n  \"bundle_id\": \"pyjwt-1-to-2-bounded\",\n  \"bundle_version\": \"0.1.0\",\n  \"applies_to\": {\n    \"library\": \"PyJWT\",\n    \"import_module\": \"jwt\",\n    \"old_version_range\": \">=1.5,<2.0\",\n    \"new_version_range\": \">=2.0,<3.0\"\n  },\n  \"operations\": [\n    {\n      \"op\": \"rename_symbol\",\n      \"id\": \"rename-expired-signature\",\n      \"qualified_old_name\": \"jwt.ExpiredSignature\",\n      \"qualified_new_name\": \"jwt.ExpiredSignatureError\",\n      \"description\": \"The ExpiredSignature alias was removed in PyJWT 2.x.\"\n    },\n    {\n      \"op\": \"rename_symbol\",\n      \"id\": \"rename-invalid-audience\",\n      \"qualified_old_name\": \"jwt.InvalidAudience\",\n      \"qualified_new_name\": \"jwt.InvalidAudienceError\",\n      \"description\": \"The InvalidAudience alias was removed in PyJWT 2.x.\"\n    },\n    {\n      \"op\": \"rename_symbol\",\n      \"id\": \"rename-invalid-issuer\",\n      \"qualified_old_name\": \"jwt.InvalidIssuer\",\n      \"qualified_new_name\": \"jwt.InvalidIssuerError\",\n      \"description\": \"The InvalidIssuer alias was removed in PyJWT 2.x.\"\n    },\n    {\n      \"op\": \"replace_call\",\n      \"id\": \"move-verify-expiration-into-options\",\n      \"target_call\": \"jwt.decode\",\n      \"trigger_keyword\": \"verify_expiration\",\n      \"argument_edits\": [\n        {\n          \"kind\": \"move_keyword_into_dict\",\n          \"keyword\": \"verify_expiration\",\n          \"dict_keyword\": \"options\",\n          \"dict_key\": \"verify_exp\",\n          \"when_dict_exists\": \"merge\"\n        }\n      ],\n      \"description\": \"The flat verify_expiration keyword is ignored in PyJWT 2.x; move its value to options verify_exp, merging into any existing options dict.\"\n    },\n    {\n      \"op\": \"abstain\",\n      \"id\": \"abstain-decode-missing-algorithms\",\n      \"target_call\": \"jwt.decode\",\n      \"when_keyword_absent\": \"algorithms\",\n      \"reason\": \"Choosing the algorithms argument for jwt.decode is a security decision that is out of scope for this bundle and requires human review.\"\n    }\n  ]\n}",
+      "response_sha256": "1195dba952440c5e97541406e3613248bac562793bf202d72d7059a99210fb4d",
+      "finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 6839,
+        "cached_prompt_tokens": 6427,
+        "output_tokens": 841,
+        "thinking_tokens": 0,
+        "total_tokens": 7680
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "http_status": 200,
+          "latency_ms": 6778.83,
+          "error": null
+        }
+      ],
+      "latency_ms": 6778.83,
+      "model_requested": "claude-opus-5-6",
+      "model_version": "claude-opus-5-6",
+      "source": "live_api",
+      "error": null,
+      "permanent_error": false,
+      "prompt": {
+        "prompt_version": "0.1.0",
+        "system_prompt_sha256": "bbe626ac8c78ca948c972f29c949987844a4f630f51c2daf777a916b633cefe5",
+        "turn_sha256": [
+          "e4fbc85848cc6a9369770de4cbef8ee83ac88ec9a91038bbee67b99a78bf2bbf"
+        ],
+        "prompt_sha256": "c607c670189cfcbad2519c0ab70215b162955638e55d5c88b73041e75266ec31",
+        "prompt_chars": 15695
+      },
+      "raw_path": "claude_20261223T095855Z-6e15f1/raw/response_20261223T095902Z-c8634d3e.json",
+      "replicate": 2
+    }
+  ],
+  "summary": {
+    "replicates_completed": 2,
+    "valid_proposals": 2,
+    "usage": {
+      "calls": 2,
+      "prompt_tokens": 13680,
+      "cached_prompt_tokens": 6427,
+      "output_tokens": 1725,
+      "thinking_tokens": 0
+    }
+  }
+}

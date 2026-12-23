@@ -256,8 +256,8 @@ class TestProtocolDocConsistency(unittest.TestCase):
         self.text = (EXPERIMENTS / "protocol.md").read_text(encoding="utf-8")
 
     def test_protocol_version_bumped_and_dated(self):
-        self.assertIn("Version 0.8.0 — dated 2026-12-23", self.text)
-        self.assertIn("**0.8.0 (2026-12-23):**", self.text)
+        self.assertIn("Version 0.9.0 — dated 2026-12-23", self.text)
+        self.assertIn("**0.9.0 (2026-12-23):**", self.text)
 
     def test_protocol_names_the_chosen_model(self):
         self.assertIn(load_json("experiments/claude_config.json")["model_id"], self.text)
@@ -266,9 +266,17 @@ class TestProtocolDocConsistency(unittest.TestCase):
         self.assertIn("PROVISIONAL default, not an empirically selected value", self.text)
         self.assertNotIn("Frozen V1 Repair Cap", self.text)
 
-    def test_protocol_does_not_claim_m0_closed(self):
-        self.assertIn("**M0 is not closed**", self.text)
-        self.assertIn("IN PROGRESS", self.text)
+    def test_m0_is_closed_only_with_a_measured_run_of_the_pinned_model(self):
+        self.assertIn("**M0 is closed", self.text)
+        config = load_json("experiments/claude_config.json")
+        runs = [json.loads(f.read_text(encoding="utf-8")) for f in (EXPERIMENTS / "measured_runs").glob("pyjwt_claude_pilot_*.json")]
+        complete = [r for r in runs if r["model_requested"] == config["model_id"]
+                    and r["summary"]["replicates_completed"] >= config["generation_replicates_pyjwt_pilot"]]
+        self.assertTrue(complete)
+        for run in complete:
+            self.assertIn(run["run_id"], self.text)
+            check = load_json(f"experiments/reuse/pilot_check_{run['run_id']}.json")
+            self.assertEqual([r["rule_sha256"] for r in check["replicates"]], [r["rule_sha256"] for r in run["replicates"]])
 
     def test_protocol_cryptographic_hash_matches(self):
         computed = hashlib.sha256((EXPERIMENTS / "protocol.md").read_bytes()).hexdigest()

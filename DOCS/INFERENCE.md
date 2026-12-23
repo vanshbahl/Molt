@@ -9,13 +9,13 @@
 | Classification, rule compilation, engine application | The one **real** recorded response (`gemini-3.7-flash`, run `20260923T185440Z-b6681d`), unedited, on a copy of the synthetic fixture `tests/fixtures/pyjwt_repo`. The fixture's own tests then pass under PyJWT 2.10.1. |
 | `ReplayClient` | All recorded run files, including their 503 failures |
 | `GeminiClient` | **Fake transport only.** This class has never contacted the Gemini API. The recorded response came from `experiments/run_pyjwt_pilot.py`, whose request body it reproduces (tested). |
-| `ClaudeCodeClient` | **Scripted CLI, plus one signed-out run of the real CLI** that confirmed the flags and event format. No model has answered through it. |
+| `ClaudeCodeClient` | **Two real calls**: the measured pilot, run `20261223T095855Z-6e15f1`, both valid (protocol §12). Warnings, refusals, errors and cut-off answers use a scripted CLI. |
 | Malformed, refused, truncated, invalid and usage-free responses | **Synthetic test recordings only.** No real response of these kinds has been observed. |
 | Prompts with repair feedback | **Never sent to a model.** Every multi-proposal trajectory in the tests uses scripted responses. |
 | Repair controller | Scripted responses, synthetic repositories and a fake verifier; one single-proposal trajectory replays the real response with a host verifier whose old-version baseline is scripted. It has not been run against the container harness. |
 | Budget sweep | Synthetic trajectories only. **No repair budget has been selected.** The V1 cap of 3 is still the provisional default in `experiments/ceilings.json`. |
 
-What this supports: one real response expresses a valid bundle that migrates a synthetic fixture. It does not support any claim about generation success rates, repair benefit, or behaviour on real repositories. Live calls stay blocked until an operator asserts that they cost nothing (protocol §12).
+What this supports: Claude Opus 5.6 can write a valid bundle for the bounded PyJWT task, which migrates a synthetic fixture and changes the labelled sites in three real repositories statically. It does not support any claim about general success rates, repair benefit, or whether those repositories work afterwards. Live calls stay blocked until an operator asserts that they cost nothing (protocol §12).
 
 ## Inference
 

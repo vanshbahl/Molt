@@ -1,6 +1,7 @@
 {
   "$comment": "Active pinned model for rule generation (protocol.md section 10, v0.8.0). Replaces pilot_config.json, which is kept for the historical Gemini runs.",
   "decided_at": "2026-12-23",
+  "status": "pilot executed 2026-12-23, run 20261223T095855Z-6e15f1",
   "client": "claude_code",
   "provider": "Anthropic Claude through the Claude Code CLI (claude.ai subscription)",
   "executable": "claude",

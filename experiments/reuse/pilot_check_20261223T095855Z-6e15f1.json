@@ -1,0 +1,116 @@
+{
+  "evidence": "fixture tests ran; the real repositories were transformed statically and their test suites were not run",
+  "model": "claude-opus-5-6",
+  "replicates": [
+    {
+      "fixture": {
+        "same_diff_as_manual_rule": true,
+        "status": "PASS",
+        "summary": {
+          "abstained": 0,
+          "changed": 5,
+          "matched": 5
+        },
+        "tests": "pass"
+      },
+      "outcome": "valid",
+      "replicate": 1,
+      "repositories": [
+        {
+          "commit_sha": "bd3dbdc2b290709cf63408eef12a94d7c082719d",
+          "declared_abstentions": 3,
+          "deterministic": true,
+          "label_mismatches": [],
+          "repo_id": "drf-jwt",
+          "required_sites": 2,
+          "required_sites_changed": 2,
+          "same_diff_as_manual_rule": true,
+          "second_pass_changed": 0,
+          "test_suite": "not_run"
+        },
+        {
+          "commit_sha": "28e4f9749bac839d327914cfdda2ea3bb77bd775",
+          "declared_abstentions": 0,
+          "deterministic": true,
+          "label_mismatches": [],
+          "repo_id": "graphql-jwt",
+          "required_sites": 1,
+          "required_sites_changed": 1,
+          "same_diff_as_manual_rule": true,
+          "second_pass_changed": 0,
+          "test_suite": "not_run"
+        },
+        {
+          "commit_sha": "b462a53314cd67bef05291277180ac7f655c80ba",
+          "declared_abstentions": 2,
+          "deterministic": true,
+          "label_mismatches": [],
+          "repo_id": "social-core",
+          "required_sites": 4,
+          "required_sites_changed": 4,
+          "same_diff_as_manual_rule": true,
+          "second_pass_changed": 0,
+          "test_suite": "not_run"
+        }
+      ],
+      "rule_sha256": "738c2f46d951220afcb461e4ae96f52c17b244ec944d37bb61846b11fb33ded7",
+      "same_operations_as_manual_rule": true
+    },
+    {
+      "fixture": {
+        "same_diff_as_manual_rule": true,
+        "status": "PASS",
+        "summary": {
+          "abstained": 0,
+          "changed": 5,
+          "matched": 5
+        },
+        "tests": "pass"
+      },
+      "outcome": "valid",
+      "replicate": 2,
+      "repositories": [
+        {
+          "commit_sha": "bd3dbdc2b290709cf63408eef12a94d7c082719d",
+          "declared_abstentions": 3,
+          "deterministic": true,
+          "label_mismatches": [],
+          "repo_id": "drf-jwt",
+          "required_sites": 2,
+          "required_sites_changed": 2,
+          "same_diff_as_manual_rule": true,
+          "second_pass_changed": 0,
+          "test_suite": "not_run"
+        },
+        {
+          "commit_sha": "28e4f9749bac839d327914cfdda2ea3bb77bd775",
+          "declared_abstentions": 0,
+          "deterministic": true,
+          "label_mismatches": [],
+          "repo_id": "graphql-jwt",
+          "required_sites": 1,
+          "required_sites_changed": 1,
+          "same_diff_as_manual_rule": true,
+          "second_pass_changed": 0,
+          "test_suite": "not_run"
+        },
+        {
+          "commit_sha": "b462a53314cd67bef05291277180ac7f655c80ba",
+          "declared_abstentions": 2,
+          "deterministic": true,
+          "label_mismatches": [],
+          "repo_id": "social-core",
+          "required_sites": 4,
+          "required_sites_changed": 4,
+          "same_diff_as_manual_rule": true,
+          "second_pass_changed": 0,
+          "test_suite": "not_run"
+        }
+      ],
+      "rule_sha256": "1e1a81bdd672299214bb2cbece6def4da0da8531ae3b614335b44ffeb743235b",
+      "same_operations_as_manual_rule": true
+    }
+  ],
+  "run_id": "20261223T095855Z-6e15f1",
+  "schema": "molt.pilot_rule_check.v1"
+}

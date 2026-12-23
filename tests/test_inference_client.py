@@ -271,7 +271,8 @@ def test_every_recorded_run_file_can_be_replayed():
         client = cl.ReplayClient.from_measured_run(path, check_prompt=False)
         for rep in run["replicates"]:
             result = client.generate("s", TURNS, purpose="t")
-            assert (result["error"] is None) == (rep["request_status"] == "ok")
+            answered = rep["request_status"] == "ok" if "request_status" in rep else rep["outcome"] != "transport_failure"
+            assert (result["error"] is None) == answered
 
 
 def test_replay_refuses_a_different_prompt():

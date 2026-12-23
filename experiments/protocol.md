@@ -1,6 +1,6 @@
 # Molt experiment protocol
 
-**Version 0.8.0 — dated 2026-12-23.** 0.8.0 changes the pinned model and provider to Claude Opus 5.6 (§10) before any of its output was observed. 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
+**Version 0.9.0 — dated 2026-12-23.** 0.9.0 records the measured Claude pilot (§12) and closes M0 (§19); it changes no rule. 0.8.0 changes the pinned model and provider to Claude Opus 5.6 (§10) before any of its output was observed. 0.7.0 records evidence and settles ambiguities in registered rules before any repair sweep, dataset freeze or held-out run (amendment log). 0.6.0 changed only the pinned model (§10). The 0.5.0 summary follows. 0.5.0 was a pre-observation amendment: no model had been called under any protocol version. It did five things:
 
 - replaces the non-executable v1 rule schema with `molt.rule.v2`;
 - relabels the V1 repair cap as a **provisional policy default**, not an empirically selected value;
@@ -108,9 +108,9 @@ That projection was computed for the Gemini request. The Claude request has the 
 
 | Component | Status |
 | --- | --- |
-| Arm C initial proposals (PyJWT, 2 replicates) | Token **projection**; expected $0.00 under the §12 operator assertion |
+| Arm C initial proposals (PyJWT, 2 replicates) | **Measured** (§12): 6,839–6,841 input and 841–884 output tokens per proposal, about 7 s each. The projection was 2,144–3,924 input tokens, so it was too low by a factor of about 2 |
 | Repair sweep (M5) | Not run in M0 |
-| Direct arms A/B | Not estimated (needs admitted repositories) |
+| Direct arms A/B | Not estimated (needs admitted repositories). The pilot does not measure them |
 | Verification compute | Local; measured per engine run (`verification.duration_s`) |
 | Curation / audit person-hours | Ceilings in §15/§16 (PROVISIONAL); not yet measured |
 
@@ -165,9 +165,31 @@ Packet v0.2.0 changed only the output-format section (targeting `molt.rule.v2`) 
 
 ---
 
-## 12. Pilot execution status — **IN PROGRESS (Claude pilot not yet run)**
+## 12. Pilot execution status — **DONE (2026-12-23)**
 
-**Current pilot (0.8.0).** [run_claude_pilot.py](run_claude_pilot.py) sends the two registered replicates only when **all** of these hold:
+**Result.** Run [20261223T095855Z-6e15f1](measured_runs/pyjwt_claude_pilot_20261223T095855Z-6e15f1.json), Claude Code 2.1.357, was the first and only run with the pinned model. Both registered replicates completed without a retry.
+
+| | Replicate 1 | Replicate 2 |
+| --- | --- | --- |
+| Outcome | valid | valid |
+| Input tokens (of which cached) | 6,841 (0) | 6,839 (6,427) |
+| Output / thinking tokens | 884 / 0 | 841 / 0 |
+| Latency | 7.1 s | 6.8 s |
+| CLI list-price equivalent (not a charge) | $0.072 | $0.021 |
+| Same operations as the manual rule | yes | yes |
+| Fixture repository's own tests | pass | pass |
+| Labelled required sites changed, 3 real repositories (static) | 7 / 7 | 7 / 7 |
+
+The last three rows come from [check_pilot_rules.py](reuse/check_pilot_rules.py) ([output](reuse/pilot_check_20261223T095855Z-6e15f1.json)), which applies each rule unedited.
+
+What this does not show:
+
+- Two replicates of one easy, bounded task are not a success rate. The evidence packet names the old and new symbols and includes a worked before/after example of the only structural edit.
+- The real repositories' test suites were not run, so §20's limits apply here too.
+- The displayed plan usage is rounded to whole percent and the weekly figure did not move (22% before and after). The pilot therefore bounds the cost of a few proposals. It cannot be used to project arms A/B.
+- The CLI loaded six built-in plugins, listed in the raw response. It reported no tools, skills or MCP servers.
+
+**Pilot gates (0.8.0).** [run_claude_pilot.py](run_claude_pilot.py) sends the two registered replicates only when **all** of these hold:
 
 - `MOLT_NO_NETWORK` is unset;
 - Claude Code is 2.1.354 or later and signed in with a claude.ai subscription; API keys are never passed to it;
@@ -364,7 +386,7 @@ The pilot row was updated on 2026-12-23.
 | 6–8 candidate scorecards | DONE | [CANDIDATES.md](../DOCS/CANDIDATES.md), [candidates.json](candidates.json) (8) |
 | Pilot feasibility evidence, reproducible | DONE (probe-level; no admitted repositories yet) | [probes/](probes/), [probe_run_20260923.json](probes/results/probe_run_20260923.json) |
 | Pilot cost estimate | DONE as projection | [pilot_estimate.json](pilot_estimate.json) |
-| **Measured pilot generation (2 replicates)** | **IN PROGRESS**: 1 valid `gemini-3.7-flash` replicate; 0 of 2 replicates from the pinned `claude-opus-5-6` | §12; `tests/test_inference_claude_code.py`, `tests/test_pilot_runner.py` |
+| **Measured pilot generation (2 replicates)** | DONE: 2 of 2 replicates from the pinned `claude-opus-5-6`, both valid. 1 earlier `gemini-3.7-flash` replicate is not pooled | §12; `tests/test_inference_claude_code.py`, `tests/test_pilot_runner.py` |
 | Final RQs/hypotheses + practical-threshold policy | DONE | §1 |
 | Direct exemplar design | DONE (policy; interim PyJWT exemplar) | §18 |
 | Caching policy | DONE | §6 |
@@ -374,7 +396,7 @@ The pilot row was updated on 2026-12-23.
 | DSL vs existing languages | DONE | §17 |
 | Dated protocol + hash | DONE | this file, [protocol.hash](protocol.hash) |
 
-**M0 is not closed** until the measured pilot run exists in `measured_runs/`, its values replace the projection's role in §8, and a dated amendment records the result.
+**M0 is closed (0.9.0, 2026-12-23).** Its stated conditions are met: the measured pilot run exists in `measured_runs/`, its values replace the projection in §8 for initial proposals, and the 0.9.0 amendment records the result. Numbers labelled PROVISIONAL stay provisional.
 
 ---
 
@@ -425,3 +447,4 @@ Limits of this evidence:
   - The expansion rule's capacity test now uses the plan's weekly limit instead of the Gemini Free Tier quota (§15 b).
   - The Gemini replicate stays on record under its own model name and is not pooled.
   - The $0 constraint, evidence packet, prompts, replicate count and all other rules are unchanged.
+- **0.9.0 (2026-12-23):** Recorded the measured Claude pilot: 2 of 2 replicates valid (§12). Replaced the initial-proposal projection with measured tokens (§8) and closed M0 (§19). No rule, threshold, prompt, model or budget changed.

@@ -55,7 +55,7 @@ A `console/` directory also exists, deliberately outside this research-artifact 
 
 ### Execution order and dependencies
 
-Phases are work packages, not permission to postpone experimental design. Phase 0 first records a development-only feasibility protocol, then uses pilot evidence to close M0 and register expansion and budget-selection policies. All model usage is bound by the zero-monetary-cost constraint (protocol.md §13): Free Tier only, confirmed by the operator. Generation/repair beyond the M0 pilot belongs to later phases. Phase 6 curation starts under that protocol alongside Phases 1–5; candidate discovery is not delayed until the engine is finished. Held-out implementation details remain inaccessible to rule developers.
+Phases are work packages, not permission to postpone experimental design. Phase 0 first records a development-only feasibility protocol, then uses pilot evidence to close M0 and register expansion and budget-selection policies. All model usage is bound by the zero-monetary-cost constraint (protocol.md §13): the operator's existing Claude plan only, with usage credits off. Generation/repair beyond the M0 pilot belongs to later phases. Phase 6 curation starts under that protocol alongside Phases 1–5; candidate discovery is not delayed until the engine is finished. Held-out implementation details remain inaccessible to rule developers.
 
 ```text
 Phase 0 → Phase 1 → Phase 2 → Phase 3
@@ -234,7 +234,7 @@ Complete M7 development cost measurements before closing M6 when they affect aff
   - hardened pilot runner;
   - protocol v0.5.0 plus hash.
 - **Provisional (labelled):** the V1 repair cap of 3, which M5 selects by the registered rule and M7/M8 freezes; screening ceilings; Free Tier rate figures.
-- **Open:** the measured PyJWT generation pilot. Since protocol 0.8.0 it uses Claude Opus 5.6 through a Claude subscription. Until that run exists, cost/token figures are projections and **M0 is not closed**.
+- **Done:** the measured PyJWT generation pilot, on Claude Opus 5.6 through a Claude subscription. Both replicates were valid (protocol §12). **M0 is closed** by protocol 0.9.0.
 
 **Decisions / dependencies:** No prior gate. Development-only feasibility precedes implementation. Before M0 closes, compare the planned small DSL with existing languages and record why implementing a bounded LibCST substrate is feasible for these RQs. Keep unsupported cases as outcomes; do not expand the grammar indefinitely to make every candidate fit.
 
@@ -442,10 +442,10 @@ Pyright starts as a verifier. Its documented JSON output contains diagnostics, n
 
 | Gate | Status (2026-12-23) | What is missing |
 | --- | --- | --- |
-| M0 — Methodology | **Open** | The measured pilot on the pinned model, `claude-opus-5-6` since protocol 0.8.0. It has not been run. |
+| M0 — Methodology | **Closed** | — (protocol 0.9.0, [§19](../experiments/protocol.md#19-m0-definition-of-done-status-2026-09-24)). Provisional numbers stay labelled. |
 | M1 — Manual rule reliable | **Evidence complete** | — ([fixture matrix](../tests/test_fixture_matrix.py), [ENGINE.md](ENGINE.md)) |
 | M2 — Reuse demonstrated | **Partial** | One unchanged rule handled all 7 labelled required sites in 3 real repositories ([results](../experiments/reuse/results.json)). No test suite was run, and all 7 sites are exception renames. |
-| M3 — Constrained inference | **Partial** | One recorded, unedited `gemini-3.7-flash` response validates and migrates a synthetic fixture. The pinned model has produced no output. |
+| M3 — Constrained inference | **Evidence complete, PyJWT only** | 2 of 2 unedited `claude-opus-5-6` rules are valid, pass the fixture and match the manual rule (protocol §12). One easy migration and two samples: not a success rate. |
 | M4 — Verification reproducible | **Tooling only** | No container has been run ([VERIFICATION.md](VERIFICATION.md)). |
 | M5 — Repair policy resolved | **Tooling only** | No repair prompt has been sent to a model; the cap of 3 is still provisional ([INFERENCE.md](INFERENCE.md)). |
 | M6 — Dataset frozen | **Tooling only** | No repository is admitted ([BENCHMARK.md](BENCHMARK.md)). |
@@ -457,7 +457,7 @@ Gate closure requires linked artifacts, not a progress percentage. Tooling that 
 
 | Gate | Required evidence |
 | --- | --- |
-| M0 — Feasibility and methodology registered | Closest work/RuleFlow review; 6–8 scorecards; reproducible pilot feasibility probes; cost projection **plus measured PyJWT generation pilot (open)**; RQ1–RQ4 and threshold policy; exemplar/caching/repair-selection policies; executable rule schema ([RULE_SPEC.md](RULE_SPEC.md)); numeric expansion/stop/split/audit rules; dated protocol + hash. Status per item: [protocol.md §19](../experiments/protocol.md). |
+| M0 — Feasibility and methodology registered | Closest work/RuleFlow review; 6–8 scorecards; reproducible pilot feasibility probes; cost projection **plus measured PyJWT generation pilot**; RQ1–RQ4 and threshold policy; exemplar/caching/repair-selection policies; executable rule schema ([RULE_SPEC.md](RULE_SPEC.md)); numeric expansion/stop/split/audit rules; dated protocol + hash. Status per item: [protocol.md §19](../experiments/protocol.md). |
 | M1 — Manual rule reliable | Strict schema and deterministic, idempotent, conservative fixture results for a manual rule. |
 | M2 — Reuse demonstrated | One unchanged manual bundle correctly handles required sites in at least three independent development repositories. |
 | M3 — Constrained inference demonstrated | An unedited LLM bundle validates and passes development fixtures; complete attempt and cost records retained. |
@@ -485,10 +485,9 @@ An undeclared feasibility-only pilot is not a completed V1 study; a three-migrat
 
 ## Immediate next work
 
-1. **Close M0.** Sign Claude Code in with the Claude subscription, then run `.venv/bin/python experiments/run_claude_pilot.py --confirm-usage-credits-off` and record the measurements in a dated protocol amendment.
-2. **Close M4, then M2.** Get Docker running, then run `python -m molt.verification reproduce` for the three manifests in `benchmarks/pyjwt-1-to-2/manifests/`. Expect `drf-jwt` and `graphql-jwt` to fail on PyJWT 2.x even after the rule, because of labelled breaks outside the bounded task. Decide by amendment whether to widen the task or choose other repositories.
-3. **Run Phase 6 screening** under protocol §§15–16. The three development repositories were not found by that procedure.
-4. **Run the M5 repair sweep**, after authoring and freezing its PyJWT safety fixtures.
+1. **Close M4, then M2.** Get Docker running, then run `python -m molt.verification reproduce` for the three manifests in `benchmarks/pyjwt-1-to-2/manifests/`. Expect `drf-jwt` and `graphql-jwt` to fail on PyJWT 2.x even after the rule, because of labelled breaks outside the bounded task. Decide by amendment whether to widen the task or choose other repositories.
+2. **Run Phase 6 screening** under protocol §§15–16. The three development repositories were not found by that procedure.
+3. **Run the M5 repair sweep**, after authoring and freezing its PyJWT safety fixtures.
 
 ## Decision status after this documentation pass
 
